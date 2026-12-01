@@ -1,7 +1,7 @@
 ---
 title: Project roadmap 2026
 status: stable
-last-verified: 2026-11-09
+last-verified: 2026-12-01
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -13,7 +13,7 @@ related:
   - "[[avm-training]]"
   - "[[gitops-repo]]"
   - "[[adr-kustomize-applicationsets-gitops]]"
-sources: [../../sources/_shared/2026-05-29-project-roadmap.md, ../../sources/_shared/2026-05-31-impressions-feed-personalization-supply.md, ../../sources/properties-service/2026-06-08-feed-cache-geo-scaling.md, ../../sources/_shared/2026-06-09-mvp-audit-scores.md, ../../sources/_shared/2026-10-05-stacked-prs-and-roadmap.md, ../../sources/_shared/2026-10-05-public-demo-deploy-gke-cloudflare.md, ../../sources/_shared/2026-10-05-stateless-cluster-external-data.md, ../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md, ../../sources/_shared/2026-11-09-sidehq-org-gitops-repo-and-kustomize-layout.md]
+sources: [../../sources/_shared/2026-05-29-project-roadmap.md, ../../sources/_shared/2026-05-31-impressions-feed-personalization-supply.md, ../../sources/properties-service/2026-06-08-feed-cache-geo-scaling.md, ../../sources/_shared/2026-06-09-mvp-audit-scores.md, ../../sources/_shared/2026-10-05-stacked-prs-and-roadmap.md, ../../sources/_shared/2026-10-05-public-demo-deploy-gke-cloudflare.md, ../../sources/_shared/2026-10-05-stateless-cluster-external-data.md, ../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md, ../../sources/_shared/2026-11-09-sidehq-org-gitops-repo-and-kustomize-layout.md, ../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md]
 ---
 
 ## TL;DR
@@ -90,7 +90,7 @@ INTERNET → CLOUDFLARE (DNS · CDN · WAF · DDoS · rate limit)
   ├─ cdn.<dominio> → R2 público   (fotos)
   └─ api.<dominio> → Tunnel → GKE (sin IP pública)
                               ├─ 4 servicios + Keycloak (stateless)
-                              ├─ Redis efímero · Kafka con PVC · ORS (grafo desde R2)
+                              ├─ Redis · Kafka · ORS (efímeros, .pbf desde R2)
                               ├─→ Neon (Postgres + PostGIS, misma región)
                               └─→ R2 privado (CSV, modelo) vía S3
 ```

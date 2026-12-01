@@ -1,7 +1,7 @@
 ---
 title: Integración ORS — OpenRouteService (catalog-service)
 status: stable
-last-verified: 2026-06-20
+last-verified: 2026-12-01
 owners: [catalog-service]
 related:
   - "[[adr-isochrone-ors-h3]]"
@@ -15,11 +15,12 @@ sources:
   - ../../../sources/catalog-service/2026-06-15-ors-isochrone-reachable-pois.md
   - ../../../sources/catalog-service/2026-06-15-isochrone-poi-seed-fixes.md
   - ../../../sources/catalog-service/2026-06-20-isochrone-cache-aside.md
+  - ../../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
 ---
 
 ## TL;DR
 
-OpenRouteService (ORS) provee el motor de routing para isócronas. Self-hosted via Docker con el PBF de Colombia. Elegido sobre Mapbox por cobertura en red vial colombiana — ver [[adr-isochrone-ors-h3]]. Un `POST /v2/isochrones/{profile}` devuelve el polígono; catalog-service lo convierte a celdas H3 y hace lookup de POIs. Endpoint implementado: `POST /v1/geo-resolution/reachable-pois`.
+OpenRouteService (ORS) provee el motor de routing para isócronas. Self-hosted via Docker con el PBF de Bogotá (arrancó con el de Colombia). Elegido sobre Mapbox por cobertura en red vial colombiana — ver [[adr-isochrone-ors-h3]]. Un `POST /v2/isochrones/{profile}` devuelve el polígono; catalog-service lo convierte a celdas H3 y hace lookup de POIs. Endpoint implementado: `POST /v1/geo-resolution/reachable-pois`.
 
 ## Setup docker-compose
 
@@ -27,58 +28,46 @@ OpenRouteService (ORS) provee el motor de routing para isócronas. Self-hosted v
 router:
   image: openrouteservice/openrouteservice:nightly
   ports:
-    - "8082:8080"          # host:container — 8082 evita conflicto con devcontainer
+    - "8082:8082"
   environment:
-    JAVA_OPTS: "-Xmx6g -Xms1g"   # Colombia con 3 perfiles necesita >2GB
+    JAVA_OPTS: "-Xmx6g -Xms1g"   # sin efecto: ver "Memoria"
   volumes:
-    - ./data/ml/AVM/data/colombia-260510.osm.pbf:/home/ors/files/osm_colombia.pbf
+    - ./infra/ors/files:/home/ors/files      # el .pbf lo baja `make bootstrap` desde R2
     - ./infra/ors/graphs:/home/ors/graphs
     - ./infra/ors/config:/home/ors/config
   networks:
     - dev-net
 ```
 
-**Paths críticos para ORS nightly (v9+)** — cambiaron respecto a v7/v8:
+**Paths en el contenedor (ORS v9+)**, distintos a los de v7/v8:
 
 | Recurso | Path en container |
 |---|---|
-| OSM file | `/home/ors/files/osm_colombia.pbf` |
+| OSM file | `/home/ors/files/bogota.osm.pbf` |
 | Graphs (runtime) | `/home/ors/graphs` |
 | Config | `/home/ors/config/ors-config.yml` |
 
-Paths incorrectos → ORS no encuentra el PBF → usa dataset bundled de ejemplo (Heidelberg, ~17k nodos). Señal de error: bounds con longitud positiva (~49) en los logs en vez de negativa (~-74 para Colombia).
+Si el path del PBF está mal, ORS no lo encuentra y usa el dataset de ejemplo (Heidelberg, ~17k nodos). Se nota en los logs: los bounds salen con longitud positiva (~49) en vez de negativa (~-74).
 
 ## Configuración — `infra/ors/config/ors-config.yml`
 
-```yaml
-ors:
-  engine:
-    profile_default:
-      build:
-        source_file: /home/ors/files/osm_colombia.pbf
-    profiles:
-      driving-car:
-        enabled: true
-      cycling-regular:
-        enabled: true
-      foot-walking:
-        enabled: true
-```
+`source_file: /home/ors/files/bogota.osm.pbf` y tres perfiles habilitados: `driving-car`, `cycling-regular` y `foot-walking`, los tres modos del ADR. Además fija los límites de isócronas: hasta 10 intervalos y 5 ubicaciones; distancia de 50 km en car y cycling y de 20 km en foot; tiempo de 1 h en car y de 2 h en cycling y foot.
 
-Perfiles habilitados: `driving-car`, `cycling-regular`, `foot-walking` — los tres modos del ADR.
+En el cluster el mismo archivo vive como `platform/ors/ors-config.yaml` en `sidehq/infra` ([[gitops-repo]]). La duplicación está en [[open-items]].
 
 ## Grafos — build y persistencia
 
-- `infra/ors/graphs/` se monta en `/home/ors/graphs`. ORS detecta si el directorio está vacío → construye; si tiene grafos → reutiliza. No necesita `REBUILD_GRAPHS=true`.
-- Primera build con Colombia: ~11 min para `driving-car` (1.5M nodos, 1.9M aristas). Cycling y walking similares.
-- Grafos persistidos en el host → reinicios siguientes arrancan en segundos.
-- Solo necesita `REBUILD_GRAPHS: true` si cambia el PBF (nueva versión del mapa).
+- **En local:** `infra/ors/graphs/` se monta en `/home/ors/graphs`. Si el directorio está vacío, ORS construye los grafos; si ya tiene, los reutiliza. No hace falta `REBUILD_GRAPHS=true` salvo que cambie el PBF.
+- **En el cluster:** los grafos viven en un `emptyDir` y se reconstruyen en cada arranque del pod. Con Bogotá y los 3 perfiles tarda 34-40 s en local y ocupa 169M.
+- **Elevación:** cada build baja 204M de SRTM de internet a `elevation_cache`. `cycling-regular` la usa para las pendientes (`consider_elevation`). Apagarla está pendiente en [[open-items]].
 
 ## Memoria
 
-Colombia con 3 perfiles en ORS nightly v9 requiere >2GB de heap JVM. Con `-Xmx2g` (default) crashea con OOM en cycling-regular. `-Xmx6g` es seguro con 16GB de RAM total (~7.7GB disponibles en el stack de dev).
+El entrypoint de la imagen (en `nightly` y en `v10.1.1`) arma `JAVA_OPTS` desde cero con `XMS` y `XMX`, que por defecto valen `1g` y `2g`. El `JAVA_OPTS` del compose no tiene efecto: el `router` en marcha corre con `-Xms1g -Xmx2g`. Con Bogotá y los 3 perfiles, `XMX=1g` alcanza para construir y servir; la JVM queda en ~1.2g de RSS. En el cluster va con `XMX=1g`.
 
-## Colombia PBF — estadísticas del grafo construido
+### Histórico: PBF de Colombia (2026-06)
+
+Con Colombia, la primera build tardaba ~11 min para `driving-car`. Se registró un OOM en `cycling-regular` con `-Xmx2g`, pero no se puede confirmar con qué heap corría de verdad, porque el `JAVA_OPTS` del compose ya se ignoraba.
 
 | Perfil | Nodos | Aristas | Build time |
 |---|---|---|---|
@@ -91,7 +80,7 @@ Bounds correctos: `lon ∈ [-81.7, -66.8]`, `lat ∈ [-4.3, 15.8]` — Colombia 
 ## API surface — isócronas
 
 ```
-POST http://router:8080/ors/v2/isochrones/{profile}
+POST http://router:8082/ors/v2/isochrones/{profile}
 ```
 
 Profiles: `driving-car`, `cycling-regular`, `foot-walking`.
@@ -160,7 +149,7 @@ ORS usa `[lon, lat]` (GeoJSON standard). El polígono de respuesta también vien
 
 ### Env var
 
-`ORS_URL` — URL base del servicio ORS. En dev local: `http://localhost:8082/ors`. Desde dentro de Docker (catalog-service container → router container en `dev-net`): `http://router:8080/ors`.
+`ORS_URL` — URL base del servicio ORS. En dev local: `http://localhost:8082/ors`. Desde dentro de Docker (catalog-service container → router container en `dev-net`): `http://router:8082/ors`. En el cluster: `http://ors.ors.svc.cluster.local:8082/ors`.
 
 ### Schemas (`services/geo_resolution/schemas/isochrone.py`)
 
@@ -218,12 +207,11 @@ Pendiente: invalidación cruzada cuando se actualiza/borra una propiedad en prop
 ## Claims
 
 - ORS nightly v9 usa paths `/home/ors/files/`, `/home/ors/graphs/`, `/home/ors/config/` — distintos a v7/v8 (`/home/ors/ors-core/data/`).
-- Con `-Xmx2g` (default) ORS crashea con OOM al construir cycling-regular para Colombia.
+- El entrypoint de ORS arma `JAVA_OPTS` con `XMS`/`XMX` (defaults `1g`/`2g`); el `JAVA_OPTS` del compose no tiene efecto ([docker-compose.yml](docker-compose.yml)).
+- El config de ORS apunta a `/home/ors/files/bogota.osm.pbf` con los perfiles `driving-car`, `cycling-regular` y `foot-walking` ([ors-config.yml](infra/ors/config/ors-config.yml)).
 - ORS detecta grafos existentes automáticamente — no necesita `REBUILD_GRAPHS=true` en reinicios normales.
-- El PBF de Colombia (`colombia-260510.osm.pbf`) está en `data/ml/AVM/data/` — mismo archivo usado por el notebook del AVM.
-- `driving-car` Colombia: 1,518,187 nodos, 1,927,987 aristas, build ~670s primera vez.
 - El endpoint de isócronas ORS es `POST /ors/v2/isochrones/{profile}` — `range` en segundos, `range_type: "time"`.
-- Puerto host `8082` para evitar conflicto con `develop` container que expone `8080`.
+- El `router` del compose publica el puerto `8082:8082` ([docker-compose.yml](docker-compose.yml)).
 - El endpoint público es `POST /v1/geo-resolution/reachable-pois` — implementado en `ResolveIsochroneUseCase` ([use_cases/resolve_isochrone.py](backend/catalog-service/src/app/services/geo_resolution/use_cases/resolve_isochrone.py)).
 - `OrsRoutingClient` usa `asyncio.gather` para lanzar un request por perfil en paralelo — un error en un perfil no bloquea los demás ([integrations/georef/ors/routing.py](backend/catalog-service/src/app/integrations/georef/ors/routing.py)).
 - El lookup de POIs usa `get_by_h3_cells` con **todas las celdas de todos los perfiles acumuladas** — 1 query a DB sin importar cuántos perfiles se pidan ([use_cases/resolve_isochrone.py:52-54](backend/catalog-service/src/app/services/geo_resolution/use_cases/resolve_isochrone.py#L52-L54)).

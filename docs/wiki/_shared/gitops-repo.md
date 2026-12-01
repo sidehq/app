@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-11-30
+last-verified: 2026-12-01
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -14,6 +14,7 @@ sources:
   - ../../sources/_shared/2026-11-11-terraform-gke-neon-cloudflare-modules.md
   - ../../sources/_shared/2026-11-30-k8s-manifests-base-platform-eso-identity.md
   - ../../sources/_shared/2026-11-30-manifests-validated-and-terraform-ci-state-in-r2.md
+  - ../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -76,7 +77,7 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
 
 ### Platform
 
-- **Namespaces:** `users-ms`, `catalog-ms`, `properties-ms`, `analytics-ms`, `platform` y `keycloak`, sin labels. Redis y Keycloak llevan `part-of: side-infra` y no usan operadores.
+- **Namespaces:** `users-ms`, `catalog-ms`, `properties-ms`, `analytics-ms`, `platform`, `keycloak` y `ors`, sin labels. Redis, Keycloak, Kafka y ORS llevan `part-of: side-infra` y no usan operadores; `local/scripts/02-plataforma.sh` ya no instala Strimzi.
 - **Redis:** es solo caché.
   - imagen fijada por digest;
   - `maxmemory 256mb`;
@@ -84,6 +85,18 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
 - **Keycloak:**
   - non-root con UID 1000, pero con el filesystem escribible, porque reconstruye Quarkus al arrancar;
   - readiness sobre `/health/ready` en el puerto de management 9000.
+- **Kafka (2026-12-01):** un Deployment plano con `apache/kafka:4.3.2`, en KRaft con un solo nodo y los datos en un `emptyDir`. Perder mensajes cuando se recrea el pod se acepta: lo cubren un batch job con cron y un consumo idempotente.
+  - `strategy: Recreate`, para no tener dos brokers con el mismo `node.id`, y `enableServiceLinks: false`, porque la imagen convierte todo `KAFKA_*` en config;
+  - `advertised.listeners` con la IP del pod; los clientes entran por el Service `kafka:9092`;
+  - `auto.create.topics.enable=false`. Los topics `listing-created`, `price-predicted` y `listing-created-dlq` los crea un `postStart` con `--if-not-exists`, porque un hook de Argo no corre si el pod se recrea fuera de un sync;
+  - retención de 24 h o 128Mi por partición, con `sizeLimit` de 1Gi: si el `emptyDir` lo pasa, kubelet desaloja el pod;
+  - heap de 512m, requests 250m/768Mi y limits 1/1Gi.
+- **ORS (2026-12-01):** `openrouteservice:v10.1.1` en el namespace `ors`, con root de solo lectura y UID 1000. Detalle de memoria y config en [[catalog-service-ors]].
+  - un initContainer `curlimages/curl` baja `runtime/infra/ors/files/bogota.osm.pbf` del bucket privado de R2 con `--aws-sigv4`;
+  - `/home/ors` es un solo `emptyDir` de 1Gi con el `.pbf`, los grafos y la elevación. El grafo se reconstruye en cada arranque (~40 s);
+  - el config sale de un `configMapGenerator`. El archivo del repo es `ors-config.yaml` y la key es `ors-config.yml`, porque el entrypoint solo acepta `.yml`;
+  - `XMX=1g`, requests 250m/1280Mi y limits 1/1792Mi; JMX remoto atado a `127.0.0.1`;
+  - Service en 8082. Catalog lo lee en `http://ors.ors.svc.cluster.local:8082/ors`.
 - **La semilla del realm:** `--import-realm` solo importa si el realm todavía no existe, así que el JSON es una semilla; los cambios posteriores entran por la Admin API ([[adr-infra-reconciled-by-init-jobs]]).
   - **Dónde vive:** `realm.json` e `init.sh` están en `app` (`infra/keycloak/`) y se publican en un bucket R2 público propio. El bucket va separado del tfstate porque los tokens de R2 se limitan por bucket.
   - **Cómo llega al pod:** un initContainer con curl baja `realm.json` a `/opt/keycloak/data/import`.
@@ -98,6 +111,7 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
   - **`secretAccessor` con condición IAM** `resource.name.startsWith("projects/<número>/secrets/<app>-")`. Las labels de Secret Manager no sirven en condiciones IAM;
   - **convención de nombres en Secret Manager:** `<app>-<nombre>`;
   - **el ClusterSecretStore `gcp-secret-manager-shared`:** para lo que de verdad comparten varias apps. Usa la KSA `external-secrets/eso-shared`, solo lee `shared-*` y `conditions.namespaces` lo limita a `keycloak` y los 4 `*-ms`;
+  - **una excepción, `ors`:** lee `platform-r2-*`, porque el token de R2 es de plataforma y no de ORS. Su ExternalSecret `r2-runtime` extrae el JSON `platform-r2-runtime`, que tiene `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET`;
   - **el controller de ESO no tiene GSA.** Si se compromete, igual expone todo, porque puede pedir tokens de cualquier KSA.
 - **Cómo se juntan:** el pod une las dos fuentes con `envFrom`. `configMapGenerator` no puede leer Secrets del cluster.
 

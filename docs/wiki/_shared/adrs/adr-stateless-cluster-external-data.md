@@ -1,7 +1,7 @@
 ---
 title: ADR-0011 — Cluster sin estado para la demo pública; datos en Neon y R2, Redis efímero adentro
 status: draft
-last-verified: 2026-11-11
+last-verified: 2026-12-01
 owners: [_shared]
 related:
   - "[[project-roadmap-2026]]"
@@ -16,6 +16,7 @@ sources:
   - ../../../sources/_shared/2026-10-05-public-demo-deploy-gke-cloudflare.md
   - ../../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md
   - ../../../sources/_shared/2026-11-11-terraform-gke-neon-cloudflare-modules.md
+  - ../../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
 decision-date: 2026-10-05
 decision-status: accepted
 ---
@@ -69,6 +70,10 @@ INTERNET → CLOUDFLARE (DNS · CDN · WAF · DDoS · rate limit)
   - ORS con el grafo de Bogotá bajado de R2 en un initContainer o metido en la imagen.
   - Para la demo, analytics puede bajar el modelo de R2 al arrancar, sin MLflow corriendo.
 - **Regla:** ninguna pieza externa lleva lógica propia, solo connection strings en values y secrets. Cambiar de proveedor es editar config.
+
+**Update 2026-12-01.** Kafka y ORS quedan sin PVC y sin operador, como Deployments planos con `emptyDir` ([[gitops-repo]]):
+- **Kafka:** perder los mensajes cuando se recrea el pod es aceptable; lo cubren un batch job con cron y un consumo idempotente. Los topics se crean en el `postStart` del broker.
+- **ORS:** un initContainer baja de R2 el `.pbf` (no el grafo), y el grafo se reconstruye en cada arranque (~40 s con Bogotá).
 
 ## Alternativas consideradas
 
