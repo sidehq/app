@@ -1,7 +1,7 @@
 ---
 title: Kafka consumer — listing-created (analytics-service)
 status: stable
-last-verified: 2026-07-13
+last-verified: 2026-12-01
 owners: [analytics-service]
 related:
   - "[[analytics-service]]"
@@ -12,6 +12,7 @@ sources:
   - ../../../sources/analytics-service/2026-05-22-listing-consumer-worker-design.md
   - ../../../sources/analytics-service/2026-05-23-worker-runner-kafka-idempotency.md
   - ../../../sources/analytics-service/2026-05-25-worker-wiring-fixes.md
+  - ../../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
 ---
 
 ## TL;DR
@@ -166,6 +167,8 @@ Múltiples predicciones por `property_id` son datos válidos de negocio (evoluci
 | `WORKER_PRINCIPAL` | UUID del principal de sistema |
 
 `WorkerConfigurationError` se lanza al inicio si **cualquiera de las 6** falta (incluyendo `WORKER_PRINCIPAL`). Hay un segundo chequeo separado: si `WORKER_PRINCIPAL` está presente pero no es un UUID válido, también lanza `WorkerConfigurationError` (con `missing=["WORKER_PRINCIPAL (invalid UUID: ...)"]`).
+
+**Topics en el cluster (2026-12-01):** el broker corre con `auto.create.topics.enable=false` y los datos en un `emptyDir`. Los 3 topics los crea el `postStart` del broker en cada arranque ([[gitops-repo]]); en local los crea el `topic-init` del compose. librdkafka no crea topics al suscribirse, así que un topic que falta hace fallar al consumer en vez de crearse con otro nombre. Si el pod del broker se recrea, se pierden los mensajes y los offsets; el consumer vuelve a leer desde `earliest` sobre un topic vacío.
 
 ## Claims
 

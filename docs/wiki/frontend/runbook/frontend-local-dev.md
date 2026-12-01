@@ -1,7 +1,7 @@
 ---
 title: Runbook — frontend local dev
 status: draft
-last-verified: 2026-10-17
+last-verified: 2026-12-01
 owners: [frontend]
 related:
   - "[[frontend]]"
@@ -18,6 +18,7 @@ sources:
   - ../../../sources/frontend/2026-10-04-admin-neighborhoods-tab.md
   - ../../../sources/_shared/2026-10-17-front-delivery-ci-cd-and-cloudflare-terraform.md
   - ../../../sources/frontend/2026-10-17-front-backend-gap-review-and-eslint-cache.md
+  - ../../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
 ---
 
 ## TL;DR
@@ -206,7 +207,7 @@ El camino propuesto (Vite antes que Vitest, tests en composables y utils, CI por
 9. **Cursor de paginación del feed no vive en `route.query`** — paginación in-memory, no compartible por URL.
 10. **VS Code port-forwarding puede hijackear un puerto de backend individual** (distinto del gotcha de Chrome+proxy de arriba, que ya está resuelto). Síntoma: un endpoint devuelve 400 con body vacío y el log de ese microservicio muestra `WARNING uvicorn.error: Invalid HTTP request received.` sin ninguna línea de acceso normal para esa request — la request nunca llega a FastAPI, se corta a nivel de transporte. Diagnóstico: `lsof -iTCP:<puerto>` — si el proceso que escucha es `code` (VS Code) y no el `fastapi dev`/`uvicorn` esperado, el auto-port-forwarding del devcontainer tomó el puerto y actúa de proxy intermedio que no maneja bien todas las requests (particularmente con cookies/credentials). Fix: panel "Ports" de VS Code → quitar el forward de ese puerto → reiniciar el proceso backend si hace falta para que lo recupere.
 11. **`.env.development` saltea el proxy** (2026-10-04) — define `VUE_APP_*_URL=http://localhost:800x` y `config/index.ts` las prefiere sobre `/api/*`. El front llama directo a cada backend y CORS aplica. La intención es el proxy: quitar esas variables del `.env.development`. Ver [[open-items]].
-12. **La VM de Docker se queda sin memoria** (2026-10-04) — en macOS Docker Desktop corre en una VM con tope fijo (aquí ~7,7 GB de 16 GB). Con ORS (`-Xmx6g`), MLflow, Keycloak, Kafka y un build de webpack, el kernel de la VM mata procesos (ORS, Kafka, Keycloak, el propio build; `docker inspect` muestra `OOMKilled=true`). Mitigación: build del front en el host o con `NODE_OPTIONS=--max-old-space-size=1536`; subir la memoria de Docker Desktop (Settings → Resources); no levantar ORS/MLflow/Kafka si no se usan.
+12. **La VM de Docker se queda sin memoria** (2026-10-04) — en macOS Docker Desktop corre en una VM con tope fijo (aquí ~7,7 GB de 16 GB). Con ORS (el compose dice `-Xmx6g`, pero corre con `-Xmx2g`: ver [[catalog-service-ors]]), MLflow, Keycloak, Kafka y un build de webpack, el kernel de la VM mata procesos (ORS, Kafka, Keycloak, el propio build; `docker inspect` muestra `OOMKilled=true`). Mitigación: build del front en el host o con `NODE_OPTIONS=--max-old-space-size=1536`; subir la memoria de Docker Desktop (Settings → Resources); no levantar ORS/MLflow/Kafka si no se usan.
 
 ## Comandos útiles
 
