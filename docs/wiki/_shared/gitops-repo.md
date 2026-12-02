@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-01
+last-verified: 2026-12-02
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -9,12 +9,14 @@ related:
   - "[[project-roadmap-2026]]"
   - "[[open-items]]"
   - "[[dev-workflow]]"
+  - "[[adr-keycloak-network-exposure]]"
 sources:
   - ../../sources/_shared/2026-11-09-sidehq-org-gitops-repo-and-kustomize-layout.md
   - ../../sources/_shared/2026-11-11-terraform-gke-neon-cloudflare-modules.md
   - ../../sources/_shared/2026-11-30-k8s-manifests-base-platform-eso-identity.md
   - ../../sources/_shared/2026-11-30-manifests-validated-and-terraform-ci-state-in-r2.md
   - ../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
+  - ../../sources/_shared/2026-12-02-keycloak-prod-gateway-private-cluster.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -41,7 +43,7 @@ argo/          root-app.yaml (app-of-apps) · projects/ · applicationsets/{micr
 templates/microservice/   base de Kustomize: deployment, service, migration-job (PreSync)
 services/<ms>/            kustomization.yaml · config.env · external-secret.yaml
 shared/platform.env       config compartida no secreta (JWKS, issuer, audience, Redis)
-platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared
+platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · network-policies
 terraform/                raíz única: gke · neon · cloudflare (r2, front, access) · maps
 local/                    kind + scripts de la rama infra/k8s (pendiente de decidir)
 ```
@@ -77,14 +79,19 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
 
 ### Platform
 
-- **Namespaces:** `users-ms`, `catalog-ms`, `properties-ms`, `analytics-ms`, `platform`, `keycloak` y `ors`, sin labels. Redis, Keycloak, Kafka y ORS llevan `part-of: side-infra` y no usan operadores; `local/scripts/02-plataforma.sh` ya no instala Strimzi.
+- **Namespaces:** `users-ms`, `catalog-ms`, `properties-ms`, `analytics-ms`, `platform`, `keycloak`, `ors`, `cloudflare` y `envoy-gateway-system`. Los 4 `*-ms` llevan el label `gateway-access: "true"`, que les permite colgar rutas del Gateway. Redis, Keycloak, Kafka y ORS llevan `part-of: side-infra` y no usan operadores; `local/scripts/02-plataforma.sh` ya no instala Strimzi.
+- **Resources (2026-12-02):** todos los contenedores, initContainers incluidos, tienen requests y limits de CPU, memoria y `ephemeral-storage` (reglas S6864/S6873/S6892/S6897/S6870 de Sonar). El limit de `ephemeral-storage` cubre los `emptyDir` del pod, porque kubelet los suma al límite del pod: Kafka 2Gi contra 1,5Gi de `emptyDir`, ORS 2Gi contra 1,25Gi.
 - **Redis:** es solo caché.
   - imagen fijada por digest;
   - `maxmemory 256mb`;
   - sin RDB ni AOF (`--save ""`, `--appendonly no`), lo que permite el filesystem de solo lectura.
-- **Keycloak:**
-  - non-root con UID 1000, pero con el filesystem escribible, porque reconstruye Quarkus al arrancar;
-  - readiness sobre `/health/ready` en el puerto de management 9000.
+- **Keycloak (2026-12-02):** `start --import-realm` con la imagen fijada por digest. Sin ruta pública ([[adr-keycloak-network-exposure]]).
+  - non-root con UID 1000, pero con el filesystem escribible: sin imagen propia, `start` hace el build de Quarkus al arrancar (163 MB, ~34 s hasta estar listo en local);
+  - startup, readiness y liveness sobre `/health/*` en el puerto de management 9000;
+  - requests `250m/768Mi` y limits `1/1Gi`. Usa ~570 MiB en reposo y llegó a 620 MiB con 200 logins concurrentes;
+  - ConfigMap `keycloak-config` con `KC_DB`, `KC_HEALTH_ENABLED`, `KC_HTTP_ENABLED`, `KC_HOSTNAME` y `SEED_BASE_URL`;
+  - `KC_HOSTNAME=http://keycloak.keycloak:8080`: el issuer y el `iss` de los tokens son la URL interna, y es la que deben usar los `KC_ISSUER` de los servicios;
+  - la base sale del ExternalSecret `keycloak-db` (`DATABASE_KEYCLOAK_URL` en JDBC, `DATABASE_KEYCLOAK_USERNAME` y `DATABASE_KEYCLOAK_PASSWORD`). Keycloak solo lee `KC_DB_*`, así que el Deployment hace el puente con `secretKeyRef`. El admin bootstrap y los secrets de los clientes salen de `keycloak-secret` (desde `keycloak-admin`).
 - **Kafka (2026-12-01):** un Deployment plano con `apache/kafka:4.3.2`, en KRaft con un solo nodo y los datos en un `emptyDir`. Perder mensajes cuando se recrea el pod se acepta: lo cubren un batch job con cron y un consumo idempotente.
   - `strategy: Recreate`, para no tener dos brokers con el mismo `node.id`, y `enableServiceLinks: false`, porque la imagen convierte todo `KAFKA_*` en config;
   - `advertised.listeners` con la IP del pod; los clientes entran por el Service `kafka:9092`;
@@ -103,6 +110,31 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
   - **`init.sh`:** corre en el Job `keycloak-init`, con hook `PostSync`.
   - **Paso manual:** un cambio en el bucket no dispara a Argo; hay que darle Sync a mano.
 
+### Entrada y NetworkPolicies
+
+Desde el 2026-12-02 el tráfico entra así: `cloudflared` → `envoy-edge` → HTTPRoutes. Se validó en un k3s con enforcement de NetworkPolicies.
+
+- **Gateway API con Envoy Gateway v1.10.0 (Helm), no un Ingress controller.**
+  - El controlador de Gateway de GKE crea un Load Balancer de Google, que cuesta y es público.
+  - Envoy Gateway separa el control plane del proxy, así que el pod que recibe el tráfico no tiene token de la API.
+  - En k3s, el proxy usó ~17 MB y el controlador ~40 MB.
+- **`platform/envoy-gateway/gateway.yaml`:**
+  - `EnvoyProxy` `edge` con resources, un `patch` que le pone limits al sidecar `shutdown-manager` y el Service fijo `envoy-edge` (ClusterIP), que es el destino del tunnel;
+  - `GatewayClass` `envoy`;
+  - `Gateway` `edge`, con un listener HTTP en el 80 (10080 en el pod) que solo admite rutas de namespaces con `gateway-access: "true"`.
+- **`cloudflared` 2026.11.0** (con digest) en el namespace `cloudflare`. El token llega por ESO desde `cloudflare-tunnel-token`. El tunnel es gestionado desde Cloudflare, así que sus reglas de ingress viven allá.
+- **`platform/network-policies/`:** un archivo por namespace, todas de ingress salvo la de `cloudflare`.
+
+  | Namespace | Quién entra |
+  |---|---|
+  | `users-ms`, `catalog-ms` | Envoy del Gateway y `properties-ms` |
+  | `properties-ms`, `analytics-ms` | Envoy del Gateway |
+  | `keycloak` | los 4 `*-ms` en el 8080 y su propio namespace (Job de init); el Gateway no |
+  | `platform` | Redis (6379) para los 4 `*-ms`; Kafka (9092) solo para `analytics-ms` |
+  | `ors` | `catalog-ms` en el 8082 |
+  | `envoy-gateway-system` | al proxy, solo `cloudflared` en el 10080. El controlador queda libre por el xDS y el webhook |
+  | `cloudflare` | nadie. Su egress solo permite DNS, el edge de Cloudflare (7844 TCP/UDP y 443, fuera de rangos privados) y el Envoy: el tunnel no llega directo a ningún Service |
+
 ### Config y secretos
 
 - **Config no secreta:** `configMapGenerator` la arma al hacer el build, con un hash en el nombre. Si la config cambia, los pods se reinician.
@@ -111,6 +143,7 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
   - **`secretAccessor` con condición IAM** `resource.name.startsWith("projects/<número>/secrets/<app>-")`. Las labels de Secret Manager no sirven en condiciones IAM;
   - **convención de nombres en Secret Manager:** `<app>-<nombre>`;
   - **el ClusterSecretStore `gcp-secret-manager-shared`:** para lo que de verdad comparten varias apps. Usa la KSA `external-secrets/eso-shared`, solo lee `shared-*` y `conditions.namespaces` lo limita a `keycloak` y los 4 `*-ms`;
+  - **`cloudflare`:** lee `cloudflare-*`, con su propia KSA `eso-cloudflare`;
   - **una excepción, `ors`:** lee `platform-r2-*`, porque el token de R2 es de plataforma y no de ORS. Su ExternalSecret `r2-runtime` extrae el JSON `platform-r2-runtime`, que tiene `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET`;
   - **el controller de ESO no tiene GSA.** Si se compromete, igual expone todo, porque puede pedir tokens de cualquier KSA.
 - **Cómo se juntan:** el pod une las dos fuentes con `envFrom`. `configMapGenerator` no puede leer Secrets del cluster.
@@ -120,6 +153,15 @@ GCP Secret Manager ya está probado en `pde`, pero se va con el crédito el día
 ### Cluster
 
 GKE Standard **zonal**, reusando el módulo de Terraform del proyecto `pde`: VPC, subnet con rangos secundarios, Workload Identity, node pool aparte y el binding KSA↔GSA para ESO. Autopilot se descartó porque es regional y cobra por los requests de cada pod. Los arreglos pendientes del módulo están en [[open-items]], sección "Despliegue k8s (`sidehq/infra`)".
+
+**Privado desde el 2026-12-02:**
+- **Nodos sin IP pública:** `private_cluster_config` con `enable_private_nodes` y `enable_private_endpoint` (Sonar S6404).
+- **`kubectl` por el endpoint DNS de GKE, autenticado con IAM:** `gcloud container clusters get-credentials <cluster> --zone <zona> --dns-endpoint`. No hay allowlist de IPs.
+- **Salida por Cloud NAT con IP estática reservada** (`<name>-nat`, output `cluster_nat_ip`): asignación dinámica de puertos y logs solo de errores. Las APIs de Google van por Private Google Access, sin pasar por el NAT.
+- **Flow logs en la subnet:** 10 min, muestreo de 0,5 (Sonar S6258).
+- **Dataplane V2 (`ADVANCED_DATAPATH`):** sin él, GKE ignora las NetworkPolicies. Cambiarlo obliga a recrear el cluster.
+- **Shielded nodes:** Secure Boot y monitoreo de integridad.
+- **No hay reglas de entrada:** el tunnel solo sale y la VPC niega lo entrante por defecto, así que no hace falta abrir los rangos de Cloudflare.
 
 ### Terraform
 
@@ -140,7 +182,7 @@ Desde el 2026-11-11 está escrito y validado con `terraform validate` en el cont
   - CIDR: nodos `10.10.0.0/24`, pods `10.20.0.0/20` y services `10.30.0.0/22`.
   - 64 pods por nodo, que en GKE es un /25 por nodo.
   - Nodos `spot` con una cuenta propia (`roles/container.defaultNodeServiceAccount`).
-  - Workload Identity con `GKE_METADATA`. El módulo `identity` recibe un mapa `{ namespace, secret_prefix }` y crea una GSA `eso-<app>` por entrada (keycloak, users, catalog, properties, analytics y shared), con `secretAccessor` condicionado a su prefijo. Una validación exige que el prefijo termine en `-`.
+  - Workload Identity con `GKE_METADATA`. El módulo `identity` recibe un mapa `{ namespace, secret_prefix }` y crea una GSA `eso-<app>` por entrada (keycloak, users, catalog, properties, analytics, ors, cloudflare y shared), con `secretAccessor` condicionado a su prefijo. Una validación exige que el prefijo termine en `-`.
 - **`neon`:** un `neon_project` por servicio, porque las cuotas del plan Free son por project.
   - Las bases se llaman como en dev y la branch es `main`.
   - `history_retention_seconds = 21600`, porque el plan Free solo guarda 6 horas.

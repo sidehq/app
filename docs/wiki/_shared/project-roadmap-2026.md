@@ -1,7 +1,7 @@
 ---
 title: Project roadmap 2026
 status: stable
-last-verified: 2026-12-01
+last-verified: 2026-12-02
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -13,7 +13,7 @@ related:
   - "[[avm-training]]"
   - "[[gitops-repo]]"
   - "[[adr-kustomize-applicationsets-gitops]]"
-sources: [../../sources/_shared/2026-05-29-project-roadmap.md, ../../sources/_shared/2026-05-31-impressions-feed-personalization-supply.md, ../../sources/properties-service/2026-06-08-feed-cache-geo-scaling.md, ../../sources/_shared/2026-06-09-mvp-audit-scores.md, ../../sources/_shared/2026-10-05-stacked-prs-and-roadmap.md, ../../sources/_shared/2026-10-05-public-demo-deploy-gke-cloudflare.md, ../../sources/_shared/2026-10-05-stateless-cluster-external-data.md, ../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md, ../../sources/_shared/2026-11-09-sidehq-org-gitops-repo-and-kustomize-layout.md, ../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md]
+sources: [../../sources/_shared/2026-05-29-project-roadmap.md, ../../sources/_shared/2026-05-31-impressions-feed-personalization-supply.md, ../../sources/properties-service/2026-06-08-feed-cache-geo-scaling.md, ../../sources/_shared/2026-06-09-mvp-audit-scores.md, ../../sources/_shared/2026-10-05-stacked-prs-and-roadmap.md, ../../sources/_shared/2026-10-05-public-demo-deploy-gke-cloudflare.md, ../../sources/_shared/2026-10-05-stateless-cluster-external-data.md, ../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md, ../../sources/_shared/2026-11-09-sidehq-org-gitops-repo-and-kustomize-layout.md, ../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md, ../../sources/_shared/2026-12-02-keycloak-prod-gateway-private-cluster.md]
 ---
 
 ## TL;DR
@@ -66,7 +66,7 @@ Prioridad: forms básicos de Fase 2 primero, luego infra, luego diferenciadores.
 ### Infraestructura — Kind / k3s
 - **Local**: Kind (CI) o k3s (VM). Manifiestos portables — la fricción local→cloud es solo config (storage PVCs, LoadBalancer, secrets manager).
 - **Estimado**: ~1 semana para Dockerfiles + Helm charts + CI/CD básico.
-- **NetworkPolicies**: cada MS en su propio namespace con egress restringido — solo el MS dueño alcanza su Postgres/Redis.
+- **NetworkPolicies**: cada MS en su propio namespace con egress restringido — solo el MS dueño alcanza su Postgres/Redis. **Update 2026-12-02:** Postgres está en Neon, fuera del cluster. Las policies quedaron de ingress, por namespace: los `*-ms` solo reciben del Envoy del Gateway más los flujos internos del código, y Redis, Kafka, ORS y Keycloak solo de sus consumidores ([[gitops-repo]]).
 - Objetivo: blast radius mínimo. Portable a GKE/EKS sin cambiar manifiestos.
 
 ### CI/CD
