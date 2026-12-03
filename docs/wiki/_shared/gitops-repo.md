@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-02
+last-verified: 2026-12-03
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -17,6 +17,8 @@ sources:
   - ../../sources/_shared/2026-11-30-manifests-validated-and-terraform-ci-state-in-r2.md
   - ../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
   - ../../sources/_shared/2026-12-02-keycloak-prod-gateway-private-cluster.md
+  - ../../sources/_shared/2026-12-03-argo-app-of-apps-applicationsets.md
+  - ../../sources/_shared/2026-12-03-vap-gitops-only-humans.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -39,11 +41,11 @@ Lo que se despliega vive en `sidehq/infra` (público), separado del código en `
 Sembrado vacío el 2026-11-09 para dejar registro de cómo empezó ([[adr-kustomize-applicationsets-gitops]]):
 
 ```
-argo/          root-app.yaml (app-of-apps) · projects/ · applicationsets/{microservices,platform}.yaml
-templates/microservice/   base de Kustomize: deployment, service, migration-job (PreSync)
+argo/          root-app.yaml · bootstrap/values.yaml · projects/{platform,services}.yaml · apps/ · applicationsets/{platform,microservices}.yaml
+templates/microservice/   base de Kustomize: deployment, service, migration-job (hook Sync), ghcr-credentials
 services/<ms>/            kustomization.yaml · config.env · external-secret.yaml
-shared/platform.env       config compartida no secreta (JWKS, issuer, audience, Redis)
-platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · network-policies
+shared/                   Component de Kustomize con platform.env: config compartida no secreta (JWKS, issuer, audience, Redis)
+platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · network-policies · admission-policies
 terraform/                raíz única: gke · neon · cloudflare (r2, front, access) · maps
 local/                    kind + scripts de la rama infra/k8s (pendiente de decidir)
 ```
@@ -54,28 +56,26 @@ La rama `infra/k8s` de `app` se trajo con `git subtree split` (4 commits) y lueg
 
 1. Merge a `main` en `app` → el CI construye la imagen y la publica.
 2. El CI hace commit en `infra` con el digest nuevo en `services/<ms>/kustomization.yaml`.
-3. Argo detecta el commit y sincroniza. La migración corre como hook `PreSync` antes de que roten los pods.
+3. Argo detecta el commit y sincroniza. La migración corre como hook `Sync` en la wave 0, después de los ExternalSecrets (wave -1) y antes de que roten los pods (wave 1).
 
 Dependabot (o Renovate) no forma parte del CD: solo fija por digest las imágenes upstream (Keycloak, Redis, cloudflared) y mantiene al día las deps.
 
 ### Base de microservicios (`templates/microservice/`)
 
-Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` (v5.7.1) construye la base, y un overlay de prueba de users comprobó que el hash del ConfigMap se propaga a `envFrom`, que `images:` cambia el Deployment y el Job, y que `labels` con `includeSelectors` llega a los selectores. kubeconform (`-strict`, Kubernetes 1.33) da 22 de 22 recursos válidos, incluidos `platform/` y los CRDs de ESO. No está probado que los pods arranquen ni el orden de los hooks. La base solo lista recursos; lo propio de cada servicio va en su overlay `services/<ms>/kustomization.yaml` (`configMapGenerator`, `images:`, labels y patches), y el ApplicationSet solo pone nombre, namespace y política de sync.
+Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` (v5.7.1) construye la base, y un overlay de prueba de users comprobó que el hash del ConfigMap se propaga a `envFrom`, que `images:` cambia el Deployment y el Job, y que `labels` con `includeSelectors` llega a los selectores. kubeconform (`-strict`, Kubernetes 1.33) da 22 de 22 recursos válidos, incluidos `platform/` y los CRDs de ESO. El orden de las waves y los hooks se probó en k3s el 2026-12-03 (ver Argo CD); que los pods arranquen, todavía no. La base solo lista recursos; lo propio de cada servicio va en su overlay `services/<ms>/kustomization.yaml` (`configMapGenerator`, `images:`, labels y patches), y el ApplicationSet solo pone nombre, namespace y política de sync.
 
-- **Lo que cada overlay sobrescribe:**
-  - `override-me`: nombre, contenedor e imagen. El `images:` del overlay reemplaza la imagen en el Deployment y en el Job a la vez;
-  - `OVERRIDE_ME`: el nombre de la variable de la base, porque users lee `DATABASE_URL` y los otros tres `DATABASE_<SVC>_URL`. Si un servicio no lo parcha, falla al arrancar.
+- **Lo que cada overlay sobrescribe:** `override-me` en el nombre del Deployment, del Service y del contenedor, y el del Job pasa a `<ms>-migrate`. El `images:` del overlay reemplaza la imagen en el Deployment y en el Job a la vez.
 - **Convenciones fijas en todos los namespaces:**
   - el ConfigMap `service-config`, que arma `configMapGenerator` y Kustomize renombra con el hash;
-  - el Secret `service-secrets`, con la clave `database-url`;
-  - el pull secret `ghcr-credentials`;
+  - el Secret `service-secrets`, que entra entero con `envFrom`. Sus claves se llaman como la variable que lee el servicio (`DATABASE_URL` en users, `DATABASE_<SVC>_URL` en los otros tres);
+  - el pull secret `ghcr-credentials`, que la base crea con un ExternalSecret desde `shared-ghcr-credentials`;
   - el puerto `http` 8000.
 - **Deployment:**
   - `replicas: 1`, `revisionHistoryLimit: 2`, requests `500m`/`512Mi` y limits `1`/`2Gi`;
   - probes sobre `/v1/health`: startup con 150 s de margen, readiness, y liveness con `timeoutSeconds: 3`;
   - non-root con UID 10001, `readOnlyRootFilesystem` con `/tmp` en un `emptyDir` y `HOME=/tmp`, `drop: [ALL]` y sin token de SA;
   - labels `app.kubernetes.io/{name, part-of: side-ms, managed-by: argo}`.
-- **Migración:** un Job con hook `PreSync` que usa la misma imagen y el mismo digest que el Deployment. Corre `/app/.venv/bin/alembic -c /app/src/app/alembic.ini upgrade head`, igual en los 4 servicios. Una imagen aparte no sirve: el `env.py` de alembic importa los modelos de la app.
+- **Migración:** un Job con hook `Sync` en la wave 0 (el Deployment va en la 1), con la misma imagen y el mismo digest que el Deployment. No es `PreSync` porque, en el primer sync, `PreSync` corre antes de que exista el Secret de ESO. Corre `/app/.venv/bin/alembic -c /app/src/app/alembic.ini upgrade head`, igual en los 4 servicios. Una imagen aparte no sirve: el `env.py` de alembic importa los modelos de la app.
 
 ### Platform
 
@@ -89,9 +89,9 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
   - non-root con UID 1000, pero con el filesystem escribible: sin imagen propia, `start` hace el build de Quarkus al arrancar (163 MB, ~34 s hasta estar listo en local);
   - startup, readiness y liveness sobre `/health/*` en el puerto de management 9000;
   - requests `250m/768Mi` y limits `1/1Gi`. Usa ~570 MiB en reposo y llegó a 620 MiB con 200 logins concurrentes;
-  - ConfigMap `keycloak-config` con `KC_DB`, `KC_HEALTH_ENABLED`, `KC_HTTP_ENABLED`, `KC_HOSTNAME` y `SEED_BASE_URL`;
+  - ConfigMap `keycloak-config` con `KC_DB`, `KC_HEALTH_ENABLED`, `KC_HTTP_ENABLED`, `KC_HOSTNAME` y `SEED_BASE_URL`. Desde el 2026-12-03 sale de `configMapGenerator` (`keycloak.env`), con hash en el nombre;
   - `KC_HOSTNAME=http://keycloak.keycloak:8080`: el issuer y el `iss` de los tokens son la URL interna, y es la que deben usar los `KC_ISSUER` de los servicios;
-  - la base sale del ExternalSecret `keycloak-db` (`DATABASE_KEYCLOAK_URL` en JDBC, `DATABASE_KEYCLOAK_USERNAME` y `DATABASE_KEYCLOAK_PASSWORD`). Keycloak solo lee `KC_DB_*`, así que el Deployment hace el puente con `secretKeyRef`. El admin bootstrap y los secrets de los clientes salen de `keycloak-secret` (desde `keycloak-admin`).
+  - la base sale del ExternalSecret `keycloak-db` (`DATABASE_KEYCLOAK_URL` en JDBC, `DATABASE_KEYCLOAK_USERNAME` y `DATABASE_KEYCLOAK_PASSWORD`). Keycloak solo lee `KC_DB_*`, así que el Deployment hace el puente con `secretKeyRef`. El Secret `keycloak-secret` junta el admin bootstrap (desde `keycloak-admin`) y los secrets de los clientes (desde `shared-keycloak-clients`, que también lee users).
 - **Kafka (2026-12-01):** un Deployment plano con `apache/kafka:4.3.2`, en KRaft con un solo nodo y los datos en un `emptyDir`. Perder mensajes cuando se recrea el pod se acepta: lo cubren un batch job con cron y un consumo idempotente.
   - `strategy: Recreate`, para no tener dos brokers con el mismo `node.id`, y `enableServiceLinks: false`, porque la imagen convierte todo `KAFKA_*` en config;
   - `advertised.listeners` con la IP del pod; los clientes entran por el Service `kafka:9092`;
@@ -135,6 +135,69 @@ Desde el 2026-12-02 el tráfico entra así: `cloudflared` → `envoy-edge` → H
   | `envoy-gateway-system` | al proxy, solo `cloudflared` en el 10080. El controlador queda libre por el xDS y el webhook |
   | `cloudflare` | nadie. Su egress solo permite DNS, el edge de Cloudflare (7844 TCP/UDP y 443, fuera de rangos privados) y el Envoy: el tunnel no llega directo a ningún Service |
 
+### Argo CD
+
+Escrito el 2026-12-03 en la rama `feat/argo` de `infra`, apilada sobre infra#4.
+
+- **Bootstrap, a mano y una sola vez:**
+  ```bash
+  helm install argocd argo/argo-cd --version 10.20.4 -n argocd --create-namespace -f argo/bootstrap/values.yaml
+  kubectl apply -f argo/root-app.yaml
+  ```
+  - Los values instalan Argo CD 3.6.4 sin dex ni notifications, con resources en todos los componentes, y registran el repo OCI `docker.io/envoyproxy`.
+  - También agregan el health check de `argoproj.io/Application` en `argocd-cm`. Argo no lo trae, y sin él el root app no espera a que cada Application esté Healthy.
+- **Root app:** lee `argo/` en modo recursivo, con `include` de `projects/`, `apps/` y `applicationsets/`.
+
+  | Wave | Qué sincroniza |
+  |---|---|
+  | -5 | AppProjects `platform` y `services` |
+  | -4 | `namespaces` |
+  | -3 | `network-policies`: ningún workload arranca sin sus policies |
+  | -2 | `external-secrets-operator` (chart 2.15.0) y `envoy-gateway-controller` (v1.10.0). Ambos con `ServerSideApply`, porque los CRDs no caben en un apply del lado del cliente |
+  | -1 | ApplicationSet `platform` |
+  | 0 | ApplicationSet `microservices` |
+
+- **AppProjects:**
+  - `platform`: todos los recursos de cluster y cualquier namespace menos `argocd`;
+  - `services`: solo los `*-ms`, ningún recurso de cluster, y una lista cerrada de kinds (ConfigMap, Service, ServiceAccount, Deployment, Job, ExternalSecret, SecretStore y HTTPRoute). Un overlay comprometido no puede crear RBAC ni tocar NetworkPolicies.
+- **ApplicationSets**, con generador de directorios de git y `goTemplate`:
+  - `platform` genera una app por carpeta de `platform/*`, menos `namespaces` y `network-policies`. El namespace lo pone la kustomization de cada carpeta; `envoy-gateway` lo lleva en cada manifiesto, porque Kustomize se lo pondría al `GatewayClass`;
+  - `microservices` genera una app por carpeta de `services/*`, en `<carpeta>-ms`;
+  - las dos tienen `prune`, `selfHeal`, `PruneLast=true`, retry (5 intentos, de 10 s a 3 min) y `preserveResourcesOnDeletion`.
+- **Overlays:**
+  - `config.env` solo tiene las claves no secretas que lee el código, con los hosts del cluster (`ors.ors:8082`, `catalog.catalog-ms:8000`, `users.users-ms:8000`). Los dominios y R2 quedan en `override-me`;
+  - `images:` apunta a `ghcr.io/sidehq/<ms>-service:override-me` hasta que el CI escriba el digest;
+  - `external-secret.yaml` trae la KSA `eso-<ms>`, el SecretStore y `service-secrets`, todo en la wave -1. La KSA tiene que ir en esa misma wave: el SecretStore la usa para autenticarse.
+- **Validado en k3s con Argo 3.6.4 y un git local:**
+  - se generaron las 16 apps y se respetaron las waves;
+  - el proyecto `services` rechazó una NetworkPolicy;
+  - con el provider `fake` de ESO, la migración arrancó después de la wave -1.
+- **Un sync en retry usa la revisión con la que empezó.** Un commit nuevo no entra hasta que se agotan los intentos o se termina la operación.
+
+#### Solo GitOps (VAP `gitops-only`)
+
+`platform/admission-policies/` tiene una `ValidatingAdmissionPolicy` que impide a las personas cambiar el cluster a mano, incluido el autor.
+
+- **Qué bloquea:** CREATE, UPDATE y DELETE sobre todos los recursos y subrecursos (`resources: ["*/*"]`), con `failurePolicy: Fail`.
+- **A quién:** a las personas, definidas como un username con `@` que no termina en `.gserviceaccount.com`. En GKE las personas entran con su email; las KSA, los controladores y los agentes de Google no.
+- **Excepciones:**
+  - borrar pods, porque el ReplicaSet los recrea igual a lo que hay en git;
+  - el break-glass: `kubectl --as=<email> --as-group=gitops:break-glass ...`. Queda en el audit log, y el repo no lleva emails;
+  - el namespace `argocd`, mientras Argo se instale a mano. Por eso, actualizar Argo con Helm (que crea CRDs y ClusterRoles) necesita break-glass;
+  - `exec` y `port-forward`, que son CONNECT y la VAP no los cubre.
+- **Criterios descartados en k3s:**
+  - "no empieza con `system:`" bloqueó al cloud-controller de k3s, que entra como `k3s-cloud-controller-manager`, y el nodo nunca quedó listo;
+  - `resources: ["*"]` deja pasar los subrecursos, por ejemplo `kubectl scale`.
+- **Validado en k3s:**
+  - una persona con cluster-admin no puede crear ConfigMaps ni namespaces, ni hacer `scale`, `rollout restart` o `cordon`;
+  - sí puede hacer `exec`, borrar pods, crear en `argocd` y usar el break-glass;
+  - los controladores siguieron funcionando.
+- **Límites:**
+  - Kubernetes no aplica VAPs sobre sus propios recursos de admisión, así que una persona puede borrar el binding. Argo lo recrea con `selfHeal`;
+  - el control de fondo es quién tiene `roles/container.admin` en IAM. La VAP evita el drift y los errores, no a un cluster-admin malicioso;
+  - las acciones desde la UI de Argo entran como `argocd-server`, así que las gobierna el RBAC de Argo.
+- **Lo que agrega sobre `selfHeal`:** frena los recursos nuevos creados a mano y los deletes, que `selfHeal` no ve.
+
 ### Config y secretos
 
 - **Config no secreta:** `configMapGenerator` la arma al hacer el build, con un hash en el nombre. Si la config cambia, los pods se reinician.
@@ -144,6 +207,7 @@ Desde el 2026-12-02 el tráfico entra así: `cloudflared` → `envoy-edge` → H
   - **convención de nombres en Secret Manager:** `<app>-<nombre>`;
   - **el ClusterSecretStore `gcp-secret-manager-shared`:** para lo que de verdad comparten varias apps. Usa la KSA `external-secrets/eso-shared`, solo lee `shared-*` y `conditions.namespaces` lo limita a `keycloak` y los 4 `*-ms`;
   - **`cloudflare`:** lee `cloudflare-*`, con su propia KSA `eso-cloudflare`;
+  - **lo que usa hoy el store compartido:** `shared-keycloak-clients` (Keycloak y users) y `shared-ghcr-credentials` (el pull secret de los 4 `*-ms`). Un ExternalSecret mezcla los dos stores con `dataFrom[].sourceRef.storeRef`;
   - **una excepción, `ors`:** lee `platform-r2-*`, porque el token de R2 es de plataforma y no de ORS. Su ExternalSecret `r2-runtime` extrae el JSON `platform-r2-runtime`, que tiene `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET`;
   - **el controller de ESO no tiene GSA.** Si se compromete, igual expone todo, porque puede pedir tokens de cualquier KSA.
 - **Cómo se juntan:** el pod une las dos fuentes con `envFrom`. `configMapGenerator` no puede leer Secrets del cluster.
