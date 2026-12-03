@@ -1,7 +1,7 @@
 ---
 title: ADR-0016 — Kustomize + ApplicationSets en un repo de GitOps aparte, en lugar del chart genérico de Helm
 status: stable
-last-verified: 2026-11-09
+last-verified: 2026-12-03
 owners: [_shared]
 related:
   - "[[gitops-repo]]"
@@ -10,6 +10,7 @@ related:
   - "[[open-items]]"
 sources:
   - ../../../sources/_shared/2026-11-09-sidehq-org-gitops-repo-and-kustomize-layout.md
+  - ../../../sources/_shared/2026-12-03-argo-app-of-apps-applicationsets.md
 decision-date: 2026-11-09
 decision-status: accepted
 ---
@@ -27,7 +28,7 @@ Los manifiestos viven en `sidehq/infra`, separados del código. Tienen una base 
 - **Config no secreta:** sale de `configMapGenerator`, con `shared/platform.env` para lo común más el `config.env` de cada servicio.
 - **Secretos:** llegan por External Secrets Operator.
 - **Imagen:** se fija por digest en `images:`; el CI de `app` solo cambia esa línea.
-- **Migración:** es un Job con `argocd.argoproj.io/hook: PreSync`.
+- **Migración:** es un Job con `argocd.argoproj.io/hook: PreSync` (hook `Sync` desde el 2026-12-03, ver el update).
 
 ## Alternativas consideradas
 
@@ -45,6 +46,12 @@ Los manifiestos viven en `sidehq/infra`, separados del código. Tienen una base 
 - ❌ Una clave repetida entre `shared/platform.env` y el `config.env` de un servicio hace fallar el build. Un override necesita un component o `behavior: merge`.
 - ❌ Cada cambio de config deja ConfigMaps huérfanos. Las apps necesitan `prune` con `PruneLast=true`.
 - ❌ El CI de `app` necesita permiso de escritura sobre `sidehq/infra` (una GitHub App o un PAT fine-grained).
+
+**Update 2026-12-03.** Así quedó al implementarlo ([[gitops-repo]]):
+- **Migración:** es un hook `Sync` en la wave 0, no `PreSync`. En el primer sync, `PreSync` corre antes de que exista el Secret de ESO. El orden queda: KSA, SecretStore y ExternalSecrets en la wave -1, la migración en la 0 y el Deployment en la 1.
+- **Config compartida:** `shared/` es un Component de Kustomize que le hace `behavior: merge` a `service-config` con `platform.env`. El overlay crea el ConfigMap desde su `config.env`, porque los generadores del component corren después.
+- **Secretos:** la base los inyecta con `envFrom`, y las claves se llaman como la variable que lee cada servicio.
+- **ApplicationSets:** son dos, `platform` y `microservices`. `namespaces` y `network-policies` van como Applications propias en waves anteriores.
 
 ## Claims
 
