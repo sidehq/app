@@ -1,7 +1,7 @@
 ---
 title: Project roadmap 2026
 status: stable
-last-verified: 2026-12-02
+last-verified: 2026-12-03
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -13,7 +13,7 @@ related:
   - "[[avm-training]]"
   - "[[gitops-repo]]"
   - "[[adr-kustomize-applicationsets-gitops]]"
-sources: [../../sources/_shared/2026-05-29-project-roadmap.md, ../../sources/_shared/2026-05-31-impressions-feed-personalization-supply.md, ../../sources/properties-service/2026-06-08-feed-cache-geo-scaling.md, ../../sources/_shared/2026-06-09-mvp-audit-scores.md, ../../sources/_shared/2026-10-05-stacked-prs-and-roadmap.md, ../../sources/_shared/2026-10-05-public-demo-deploy-gke-cloudflare.md, ../../sources/_shared/2026-10-05-stateless-cluster-external-data.md, ../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md, ../../sources/_shared/2026-11-09-sidehq-org-gitops-repo-and-kustomize-layout.md, ../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md, ../../sources/_shared/2026-12-02-keycloak-prod-gateway-private-cluster.md]
+sources: [../../sources/_shared/2026-05-29-project-roadmap.md, ../../sources/_shared/2026-05-31-impressions-feed-personalization-supply.md, ../../sources/properties-service/2026-06-08-feed-cache-geo-scaling.md, ../../sources/_shared/2026-06-09-mvp-audit-scores.md, ../../sources/_shared/2026-10-05-stacked-prs-and-roadmap.md, ../../sources/_shared/2026-10-05-public-demo-deploy-gke-cloudflare.md, ../../sources/_shared/2026-10-05-stateless-cluster-external-data.md, ../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md, ../../sources/_shared/2026-11-09-sidehq-org-gitops-repo-and-kustomize-layout.md, ../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md, ../../sources/_shared/2026-12-02-keycloak-prod-gateway-private-cluster.md, ../../sources/_shared/2026-12-03-argo-app-of-apps-applicationsets.md]
 ---
 
 ## TL;DR
@@ -111,6 +111,8 @@ INTERNET → CLOUDFLARE (DNS · CDN · WAF · DDoS · rate limit)
 - Kustomize + ApplicationSets en lugar de "Helm + ApplicationSet" ([[adr-kustomize-applicationsets-gitops]]).
 - GKE Standard zonal con el módulo de Terraform de `pde`.
 - Primera versión recortada: sin Kafka ni el consumer de analytics, ORS solo si catalog lo necesita para arrancar, y Cloudflare y Neon a mano antes de pasarlos a Terraform.
+
+**Update 2026-12-03 — Argo.** El app de apps, los dos AppProjects y las ApplicationSets `platform` y `microservices` quedaron escritos y probados en k3s, en la rama `feat/argo` de `infra` ([[gitops-repo]]). Para el primer deploy faltan las imágenes en GHCR con su digest, los secrets en Secret Manager y el `apply` de Terraform.
 
 El AVM va antes que la infra a propósito: es lo que más puede sorprender. Si la infra lleva 3–5 días completos y no sesiones, el catálogo mínimo queda como stretch. Vitest no espera a la migración a Vite (ver [[adr-vue-cli-deferred-vite-migration]]).
 
