@@ -1,15 +1,16 @@
 ---
 title: ADR-0010 — Keycloak sin exposición pública; la gestión de roles pasa por users-service
 status: stable
-last-verified: 2026-09-28
+last-verified: 2026-12-02
 owners: [_shared, users-service]
 related:
   - "[[adr-auth-keycloak-jwt]]"
-  - "[[adr-cilium-cni-gateway]]"
+  - "[[gitops-repo]]"
   - "[[adr-firebase-removal]]"
   - "[[users-service-keycloak]]"
   - "[[frontend-admin-panel]]"
-sources: []
+sources:
+  - ../../../sources/_shared/2026-12-02-keycloak-prod-gateway-private-cluster.md
 decision-date: 2026-09-28
 decision-status: accepted
 ---
@@ -31,7 +32,7 @@ Además el admin del negocio necesita gestionar moderadores y otros roles, y no 
 
 ## Decisión
 
-1. **Sin ruta pública.** No hay `HTTPRoute` hacia Keycloak en el Gateway ([[adr-cilium-cni-gateway]]).
+1. **Sin ruta pública.** No hay `HTTPRoute` hacia Keycloak en el Gateway ([[gitops-repo]]).
 2. **Namespace default-deny, con ingress explícito:**
    - users-service → Keycloak: permitido completo (token endpoint + Admin API).
    - catalog, properties, analytics → Keycloak: solo `GET /realms/core/protocol/openid-connect/certs`, como regla L7 de `CiliumNetworkPolicy`. Una `NetworkPolicy` estándar no filtra por path; Cilium sí.
@@ -39,6 +40,15 @@ Además el admin del negocio necesita gestionar moderadores y otros roles, y no 
 4. **La consola es para ops, por `kubectl port-forward`.** Usa el RBAC del clúster y no expone nada. El admin bootstrap del realm `master` queda como break-glass; el uso diario es con un admin nominal con MFA.
 
 **Cuando llegue Google sign-in** ([[adr-firebase-removal]] lo resuelve con Identity Brokering), el navegador sí tiene que llegar a Keycloak por redirect. En ese momento se publica **solo** `/realms/core/*` en un hostname propio, y la consola queda en `KC_HOSTNAME_ADMIN`, sin ruta pública.
+
+**Update 2026-12-02.** Así quedó en `sidehq/infra` ([[gitops-repo]]):
+- **Gateway:** es Envoy Gateway, no el de Cilium. El namespace `keycloak` no lleva el label `gateway-access`, así que ninguna ruta suya se puede colgar del Gateway, y su NetworkPolicy no deja entrar al Envoy.
+- **La regla de JWKS queda en L4.** GKE con Dataplane V2 usa Cilium por debajo pero no expone policies L7. Los 4 servicios entran al 8080 sin filtro de path, la degradación que ya anticipaban las consecuencias.
+- **Issuer interno:** `KC_HOSTNAME=http://keycloak.keycloak:8080`, sin `KC_PROXY_HEADERS`.
+- **La consola:** se entra con `kubectl port-forward -n keycloak svc/keycloak 8080` y `127.0.0.1 keycloak.keycloak` en `/etc/hosts`.
+  - `KC_HOSTNAME_ADMIN=http://localhost:8080` no sirve: la consola carga, pero el form de login del realm master hace POST a `KC_HOSTNAME`.
+  - El puerto local tiene que ser el 8080, porque va en el hostname. El devcontainer lo ocupa en `127.0.0.1`.
+- **Google sign-in:** cuando llegue, habrá que publicar `/realms/core/*` y cambiar `KC_HOSTNAME` al hostname público. Eso cambia el issuer de todos los servicios.
 
 ## Alternativas consideradas
 
