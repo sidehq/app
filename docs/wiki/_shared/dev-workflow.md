@@ -156,7 +156,7 @@ Si el devcontainer está apagado, los dos hooks avisan y no bloquean: nunca caen
 El hook `post-edit-lint.sh` y `scripts/audit.sh` todavía usan `uvx ruff` sin versión.
 
 **Caller `backend-ci.yml` (2026-10-16).** No tiene filtro `paths` en el `on`: arranca en todos los PRs y decide qué correr en tres jobs (cuatro desde el 2026-12-05, ver abajo).
-- `changes`: `dorny/paths-filter` (permiso `pull-requests: read`) arma la lista de servicios con cambios bajo `backend/<servicio>/**`. Si cambia algo compartido (`backend/ruff.toml` o cualquiera de los tres workflows), la lista son los 4 servicios.
+- `changes`: `dorny/paths-filter` (permisos `contents: read` y `pull-requests: read`) arma la lista de servicios con cambios bajo `backend/<servicio>/**`. Si cambia algo compartido (`backend/ruff.toml` o cualquiera de los tres workflows), la lista son los 4 servicios.
 - `lint_and_test`: matriz sobre esa lista (`fail-fast: false`) que llama al reusable con `path: backend/<servicio>`. Se salta si la lista está vacía.
 - `ci-ok`: corre siempre y falla si algún job anterior terminó en `failure` o `cancelled`.
 
