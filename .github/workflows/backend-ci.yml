@@ -3,9 +3,12 @@ name: Backend CI
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
 
+# run_id on main: never cancel an image build.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -21,6 +24,13 @@ jobs:
       # Shared config changed → all services; otherwise only those touched.
       services: ${{ steps.filter.outputs.shared == 'true' && '["analytics-service","catalog-service","properties-service","users-service"]' || steps.filter.outputs.changes }}
     steps:
+      # paths-filter needs the repo on push.
+      - name: Checkout
+        if: github.event_name == 'push'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Detect changed services
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -30,6 +40,7 @@ jobs:
               - 'backend/ruff.toml'
               - '.github/workflows/backend-ci.yml'
               - '.github/workflows/_backend-lint-unit-tests.yml'
+              - '.github/workflows/_backend-build-push-image.yml'
             analytics-service:
               - 'backend/analytics-service/**'
             catalog-service:
@@ -59,3 +70,19 @@ jobs:
       - name: Fail if any backend job failed or was cancelled
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+
+  build_push:
+    needs: [changes, ci-ok]
+    if: github.event_name == 'push' && needs.changes.outputs.services != '[]'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.services) }}
+    uses: ./.github/workflows/_backend-build-push-image.yml
+    with:
+      service: ${{ matrix.service }}
+
+  # TODO bump_infra: one job (no matrix) that commits every digest to sidehq/infra with sidehq-bot.
