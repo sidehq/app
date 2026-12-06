@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-03
+last-verified: 2026-12-05
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -19,6 +19,8 @@ sources:
   - ../../sources/_shared/2026-12-02-keycloak-prod-gateway-private-cluster.md
   - ../../sources/_shared/2026-12-03-argo-app-of-apps-applicationsets.md
   - ../../sources/_shared/2026-12-03-vap-gitops-only-humans.md
+  - ../../sources/_shared/2026-12-05-backend-image-push-ghcr.md
+  - ../../sources/_shared/2026-12-05-ghcr-visibility-inherited-public-images.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -32,7 +34,7 @@ Lo que se despliega vive en `sidehq/infra` (público), separado del código en `
 ### Repos y nombres
 
 - El 2026-11-09 el monorepo pasó de `raulhiguerac/side` a **`sidehq/app`**, y se creó **`sidehq/infra`**.
-- `sidehq` es un nombre provisional porque viene un rebrand. La org se renombra **antes** de cablear GHCR, workflows reutilizables o el `repoURL` de Argo, porque esas referencias no se redirigen.
+- `sidehq` es un nombre provisional porque viene un rebrand. La org se renombra **antes** de cablear GHCR, workflows reutilizables o el `repoURL` de Argo, porque esas referencias no se redirigen. Desde el 2026-12-05 el CI de `app` ya publica en `ghcr.io/sidehq/…` ([[open-items]]).
 - En local, `infra` se clona en `side/gitops/` (`side/infra/` ya existe con las deps del compose). Está excluido con `.git/info/exclude` de `app` y en el devcontainer aparece en `/workspace/gitops`, porque el compose monta `side/` entero. Cada carpeta tiene su propio `.git`.
 - `infra` tiene SonarCloud con `build.yml` y `sonar-project.properties` (key `sidehq_infra`).
 
@@ -54,8 +56,8 @@ La rama `infra/k8s` de `app` se trajo con `git subtree split` (4 commits) y lueg
 
 ### Cómo llega un cambio al cluster
 
-1. Merge a `main` en `app` → el CI construye la imagen y la publica.
-2. El CI hace commit en `infra` con el digest nuevo en `services/<ms>/kustomization.yaml`.
+1. Merge a `main` en `app` → el CI construye la imagen y la publica como `ghcr.io/sidehq/<ms>-service:<sha>`, pública ([[dev-workflow]]).
+2. El CI hace commit en `infra` con el digest nuevo en `services/<ms>/kustomization.yaml`. Escribe con la GitHub App `sidehq-bot` de la org (`contents: write`, instalada solo en `infra`), porque `GITHUB_TOKEN` no sirve entre repos. Es un único job `bump_infra`, sin matriz: cada build sube su digest como artefacto y el job hace un solo commit, porque cuatro pushes concurrentes a `infra/main` chocarían. **Pendiente** al 2026-12-05: el workflow solo tiene el TODO.
 3. Argo detecta el commit y sincroniza. La migración corre como hook `Sync` en la wave 0, después de los ExternalSecrets (wave -1) y antes de que roten los pods (wave 1).
 
 Dependabot (o Renovate) no forma parte del CD: solo fija por digest las imágenes upstream (Keycloak, Redis, cloudflared) y mantiene al día las deps.
@@ -68,7 +70,7 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
 - **Convenciones fijas en todos los namespaces:**
   - el ConfigMap `service-config`, que arma `configMapGenerator` y Kustomize renombra con el hash;
   - el Secret `service-secrets`, que entra entero con `envFrom`. Sus claves se llaman como la variable que lee el servicio (`DATABASE_URL` en users, `DATABASE_<SVC>_URL` en los otros tres);
-  - el pull secret `ghcr-credentials`, que la base crea con un ExternalSecret desde `shared-ghcr-credentials`;
+  - el pull secret `ghcr-credentials`, que la base crea con un ExternalSecret desde `shared-ghcr-credentials`. Sobra desde el 2026-12-05, porque las imágenes son públicas; se quita al ajustar los pods ([[open-items]]);
   - el puerto `http` 8000.
 - **Deployment:**
   - `replicas: 1`, `revisionHistoryLimit: 2`, requests `500m`/`512Mi` y limits `1`/`2Gi`;
