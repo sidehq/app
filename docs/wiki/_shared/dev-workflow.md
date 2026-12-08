@@ -24,6 +24,7 @@ sources:
   - ../../sources/_shared/2026-12-05-backend-image-push-ghcr.md
   - ../../sources/_shared/2026-12-05-ghcr-visibility-inherited-public-images.md
   - ../../sources/_shared/2026-12-08-ci-manual-rebuild-and-ghcr-credentials-removal.md
+  - ../../sources/_shared/2026-12-08-bump-infra-image-component.md
 ---
 
 ## TL;DR
@@ -172,7 +173,11 @@ El hook `post-edit-lint.sh` y `scripts/audit.sh` todavía usan `uvx ruff` sin ve
 - No se usa `pull_request: closed`: con rebase-merge, su `github.sha` no corresponde a ningún commit de `main`.
 - **Run manual (2026-12-08).** `workflow_dispatch` reconstruye los 4 servicios: `changes` se salta `paths-filter`. Sirve para un servicio que quedó sin imagen porque su build falló y el merge siguiente no lo tocó, para el arranque inicial y para cuando cambia la imagen base. Lanzado desde otra rama, corre lint y tests pero no publica.
 
-El bump del digest en `sidehq/infra` (`bump_infra`) está pendiente; ver [[gitops-repo]] y [[open-items]].
+**Bump del digest en `sidehq/infra` (2026-12-08).** El reusable guarda el digest de cada build en un artefacto `digest-<service>`. Un único job `bump_infra` los junta y fija los digests en `infra` ([[gitops-repo]]):
+- Corre después de `build_push`, incluso si falló un servicio, para fijar los que sí se construyeron.
+- Usa un token de la App `sidehq-bot` (`actions/create-github-app-token`, con la variable `INFRA_BOT_CLIENT_ID` y el secreto `INFRA_BOT_PRIVATE_KEY`), limitado a `contents: write` sobre `infra`.
+- `.github/scripts/bump-infra.sh` corre `kustomize edit set image` en `services/<ms>/image/` con la imagen de kustomize fijada por digest. Valida con `kustomize build` y hace un solo commit con el trailer `App-Commit: <sha>`.
+- No tiene grupo de concurrency: uno sin cancelar descarta los runs pendientes del medio. Si el push choca, vuelve a partir del `main` nuevo (hasta 5 intentos). Además, salta un servicio si el `App-Commit` que ya tiene fijado es más nuevo que el suyo, así un re-run viejo no retrocede el digest.
 
 **Sonar sobre el CI (2026-10-16).** Sonar marcó `uv run` sin `--locked` ni `--no-build`. El paso de tests usa `uv run --no-sync --no-build`: el entorno ya viene de `uv sync --locked`, y `--no-build` se añade solo porque la regla de Sonar es estática. Sigue abierto el aviso de `uv sync` sin `--no-build`, que deja su Quality Gate en "C Security Rating": users necesita compilar `brevo-python` (solo publica sdist) y uv no admite excepciones por paquete. Ver [[open-items]].
 
@@ -202,6 +207,9 @@ El bump del digest en `sidehq/infra` (`bump_infra`) está pendiente; ver [[gitop
 - En `backend-ci.yml`, `lint_and_test` es una matriz sobre `services` que llama a `./.github/workflows/_backend-lint-unit-tests.yml` con `path: backend/<servicio>`, y `ci-ok` corre con `if: always()` y falla si algún job previo terminó en `failure` o `cancelled` ([backend-ci.yml](.github/workflows/backend-ci.yml)).
 - En `backend-ci.yml`, `build_push` depende de `changes` y `ci-ok`, corre solo si `github.ref == 'refs/heads/main'`, tiene `packages: write` y llama a `./.github/workflows/_backend-build-push-image.yml` por servicio ([backend-ci.yml](.github/workflows/backend-ci.yml)).
 - `.github/workflows/_backend-build-push-image.yml` es un reusable con input `service` que construye `backend/<service>` para `linux/amd64` y lo publica como `ghcr.io/sidehq/<service>` con el SHA del commit como tag, autenticado con `GITHUB_TOKEN` ([_backend-build-push-image.yml](.github/workflows/_backend-build-push-image.yml)).
+- En `backend-ci.yml`, `bump_infra` depende de `build_push`, corre con `!cancelled()` salvo que `build_push` haya quedado *skipped*, y llama a `.github/scripts/bump-infra.sh` con un token de `actions/create-github-app-token` limitado a `sidehq/infra` ([backend-ci.yml](.github/workflows/backend-ci.yml)).
+- `.github/scripts/bump-infra.sh` salta un servicio si `infra` ya fija un `App-Commit` más nuevo y reintenta el push hasta 5 veces desde el `main` nuevo ([bump-infra.sh](.github/scripts/bump-infra.sh)).
+- `_backend-build-push-image.yml` sube el digest de cada imagen como artefacto `digest-<service>` ([_backend-build-push-image.yml](.github/workflows/_backend-build-push-image.yml)).
 - `.github/workflows/_backend-lint-unit-tests.yml` es un reusable (`on: workflow_call`) con inputs `path` y `python-version` (por defecto `"3.10"`) y dos jobs: `lint` (ruff-action con `version: "0.17.1"`) y `test` (`uv sync --locked` + `uv run --no-sync --no-build pytest tests/unit`) ([_backend-lint-unit-tests.yml](.github/workflows/_backend-lint-unit-tests.yml)).
 - `backend/ruff.toml` fija `target-version = "py310"`, ignora `BLE001` y `S110`, declara `fastapi.Depends`/`fastapi.Query` como llamadas inmutables para `B008` y `app` como first-party; `catalog-service/pyproject.toml` la extiende ([backend/ruff.toml](backend/ruff.toml)).
 - Los 4 servicios fijan `ruff==0.17.1` en `[dependency-groups] dev`, la misma versión que usa el job `lint` del reusable ([users-service/pyproject.toml](backend/users-service/pyproject.toml)).

@@ -22,6 +22,7 @@ sources:
   - ../../sources/_shared/2026-12-05-backend-image-push-ghcr.md
   - ../../sources/_shared/2026-12-05-ghcr-visibility-inherited-public-images.md
   - ../../sources/_shared/2026-12-08-ci-manual-rebuild-and-ghcr-credentials-removal.md
+  - ../../sources/_shared/2026-12-08-bump-infra-image-component.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -46,7 +47,7 @@ Sembrado vacío el 2026-11-09 para dejar registro de cómo empezó ([[adr-kustom
 ```
 argo/          root-app.yaml · bootstrap/values.yaml · projects/{platform,services}.yaml · apps/ · applicationsets/{platform,microservices}.yaml
 templates/microservice/   base de Kustomize: deployment, service, migration-job (hook Sync)
-services/<ms>/            kustomization.yaml · config.env · external-secret.yaml
+services/<ms>/            kustomization.yaml · config.env · external-secret.yaml · image/kustomization.yaml (Component con el digest)
 shared/                   Component de Kustomize con platform.env: config compartida no secreta (JWKS, issuer, audience, Redis)
 platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · network-policies · admission-policies
 terraform/                raíz única: gke · neon · cloudflare (r2, front, access) · maps
@@ -58,7 +59,7 @@ La rama `infra/k8s` de `app` se trajo con `git subtree split` (4 commits) y lueg
 ### Cómo llega un cambio al cluster
 
 1. Merge a `main` en `app` → el CI construye la imagen y la publica como `ghcr.io/sidehq/<ms>-service:<sha>`, pública ([[dev-workflow]]).
-2. El CI hace commit en `infra` con el digest nuevo en `services/<ms>/kustomization.yaml`. Escribe con la GitHub App `sidehq-bot` de la org (`contents: write`, instalada solo en `infra`), porque `GITHUB_TOKEN` no sirve entre repos. Es un único job `bump_infra`, sin matriz: cada build sube su digest como artefacto y el job hace un solo commit, porque cuatro pushes concurrentes a `infra/main` chocarían. **Pendiente** al 2026-12-05: el workflow solo tiene el TODO.
+2. El CI hace commit en `infra` con el digest nuevo en `services/<ms>/image/kustomization.yaml`. Escribe con la GitHub App `sidehq-bot` de la org (`contents: write`, instalada solo en `infra`), porque `GITHUB_TOKEN` no sirve entre repos. Es un único job `bump_infra`, sin matriz: cada build sube su digest como artefacto y el job hace un solo commit, porque cuatro pushes concurrentes a `infra/main` chocarían. **Update 2026-12-08:** implementado; los detalles están en [[dev-workflow]]. Hace push directo a `main`, que no tiene protección: si gana un ruleset, la App necesita bypass.
 3. Argo detecta el commit y sincroniza. La migración corre como hook `Sync` en la wave 0, después de los ExternalSecrets (wave -1) y antes de que roten los pods (wave 1).
 
 Dependabot (o Renovate) no forma parte del CD: solo fija por digest las imágenes upstream (Keycloak, Redis, cloudflared) y mantiene al día las deps.
@@ -67,7 +68,7 @@ Dependabot (o Renovate) no forma parte del CD: solo fija por digest las imágene
 
 Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` (v5.7.1) construye la base, y un overlay de prueba de users comprobó que el hash del ConfigMap se propaga a `envFrom`, que `images:` cambia el Deployment y el Job, y que `labels` con `includeSelectors` llega a los selectores. kubeconform (`-strict`, Kubernetes 1.33) da 22 de 22 recursos válidos, incluidos `platform/` y los CRDs de ESO. El orden de las waves y los hooks se probó en k3s el 2026-12-03 (ver Argo CD); que los pods arranquen, todavía no. La base solo lista recursos; lo propio de cada servicio va en su overlay `services/<ms>/kustomization.yaml` (`configMapGenerator`, `images:`, labels y patches), y el ApplicationSet solo pone nombre, namespace y política de sync.
 
-- **Lo que cada overlay sobrescribe:** `override-me` en el nombre del Deployment, del Service y del contenedor, y el del Job pasa a `<ms>-migrate`. El `images:` del overlay reemplaza la imagen en el Deployment y en el Job a la vez.
+- **Lo que cada overlay sobrescribe:** `override-me` en el nombre del Deployment, del Service y del contenedor, y el del Job pasa a `<ms>-migrate`. El `images:` reemplaza la imagen en el Deployment y en el Job a la vez. Desde el 2026-12-08 vive en el Component `services/<ms>/image/`, porque `kustomize edit set image` reescribe el archivo entero; así el bot solo toca ese archivo y el overlay queda para las personas.
 - **Convenciones fijas en todos los namespaces:**
   - el ConfigMap `service-config`, que arma `configMapGenerator` y Kustomize renombra con el hash;
   - el Secret `service-secrets`, que entra entero con `envFrom`. Sus claves se llaman como la variable que lee el servicio (`DATABASE_URL` en users, `DATABASE_<SVC>_URL` en los otros tres);
@@ -169,7 +170,7 @@ Escrito el 2026-12-03 en la rama `feat/argo` de `infra`, apilada sobre infra#4.
   - las dos tienen `prune`, `selfHeal`, `PruneLast=true`, retry (5 intentos, de 10 s a 3 min) y `preserveResourcesOnDeletion`.
 - **Overlays:**
   - `config.env` solo tiene las claves no secretas que lee el código, con los hosts del cluster (`ors.ors:8082`, `catalog.catalog-ms:8000`, `users.users-ms:8000`). Los dominios y R2 quedan en `override-me`;
-  - `images:` apunta a `ghcr.io/sidehq/<ms>-service:override-me` hasta que el CI escriba el digest;
+  - `image/kustomization.yaml` (Component) apunta a `ghcr.io/sidehq/<ms>-service:override-me` hasta que el CI escriba el digest. El ApplicationSet usa `services/*`, así que `image/` no genera una app;
   - `external-secret.yaml` trae la KSA `eso-<ms>`, el SecretStore y `service-secrets`, todo en la wave -1. La KSA tiene que ir en esa misma wave: el SecretStore la usa para autenticarse.
 - **Validado en k3s con Argo 3.6.4 y un git local:**
   - se generaron las 16 apps y se respetaron las waves;
