@@ -5,6 +5,8 @@ on:
     types: [opened, synchronize, reopened]
   push:
     branches: [main]
+  # Manual run: builds all services.
+  workflow_dispatch:
 
 # run_id on main: never cancel an image build.
 concurrency:
@@ -22,8 +24,8 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      # Shared config changed → all services; otherwise only those touched.
-      services: ${{ steps.filter.outputs.shared == 'true' && '["analytics-service","catalog-service","properties-service","users-service"]' || steps.filter.outputs.changes }}
+      # Manual run or shared config changed → all services; otherwise only those touched.
+      services: ${{ (github.event_name == 'workflow_dispatch' || steps.filter.outputs.shared == 'true') && '["analytics-service","catalog-service","properties-service","users-service"]' || steps.filter.outputs.changes }}
     steps:
       # paths-filter needs the repo on push.
       - name: Checkout
@@ -33,6 +35,7 @@ jobs:
           persist-credentials: false
 
       - name: Detect changed services
+        if: github.event_name != 'workflow_dispatch'
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
@@ -74,7 +77,8 @@ jobs:
 
   build_push:
     needs: [changes, ci-ok]
-    if: github.event_name == 'push' && needs.changes.outputs.services != '[]'
+    # Only main: a manual run from another branch must not publish images.
+    if: github.ref == 'refs/heads/main' && needs.changes.outputs.services != '[]'
     permissions:
       contents: read
       packages: write
