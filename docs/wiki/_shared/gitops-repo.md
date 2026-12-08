@@ -71,7 +71,7 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
 - **Convenciones fijas en todos los namespaces:**
   - el ConfigMap `service-config`, que arma `configMapGenerator` y Kustomize renombra con el hash;
   - el Secret `service-secrets`, que entra entero con `envFrom`. Sus claves se llaman como la variable que lee el servicio (`DATABASE_URL` en users, `DATABASE_<SVC>_URL` en los otros tres);
-  - sin pull secret: las imágenes de GHCR son públicas. El ExternalSecret `ghcr-credentials` y el `imagePullSecrets` del Deployment y del Job se quitaron el 2026-12-08;
+  - sin pull secret: las imágenes de GHCR son públicas. Un PR del 2026-12-08 quita el ExternalSecret `ghcr-credentials` y el `imagePullSecrets` del Deployment y del Job ([[open-items]]);
   - el puerto `http` 8000.
 - **Deployment:**
   - `replicas: 1`, `revisionHistoryLimit: 2`, requests `500m`/`512Mi` y limits `1`/`2Gi`;

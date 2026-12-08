@@ -5,7 +5,6 @@ on:
     types: [opened, synchronize, reopened]
   push:
     branches: [main]
-  # Manual run: builds all services.
   workflow_dispatch:
 
 # run_id on main: never cancel an image build.
