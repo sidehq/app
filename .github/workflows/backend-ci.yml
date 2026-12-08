@@ -89,4 +89,56 @@ jobs:
     with:
       service: ${{ matrix.service }}
 
-  # TODO bump_infra: one job (no matrix) that commits every digest to sidehq/infra with sidehq-bot.
+  bump_infra:
+    needs: build_push
+    # Also after a partial failure: pins the services that did build.
+    if: ${{ !cancelled() && needs.build_push.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      - name: Download digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+
+      - name: Token for sidehq/infra
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.INFRA_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.INFRA_BOT_PRIVATE_KEY }}
+          owner: sidehq
+          repositories: infra
+          permission-contents: write
+
+      - name: Checkout sidehq/infra
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sidehq/infra
+          token: ${{ steps.app-token.outputs.token }}
+          path: infra
+          fetch-depth: 0
+
+      - name: Pin digests in sidehq/infra
+        run: .github/scripts/bump-infra.sh
+        env:
+          DIGESTS_DIR: digests
+          INFRA_DIR: ${{ github.workspace }}/infra
+          APP_SHA: ${{ github.sha }}
+          APP_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          KUSTOMIZE_IMAGE: registry.k8s.io/kustomize/kustomize:v5.7.1@sha256:937e7832dc0b09288b1398399dadb97382a27bbc35bee8fdcac47c7de4fff14d
+          GIT_AUTHOR_NAME: sidehq-bot[bot]
+          GIT_AUTHOR_EMAIL: 365352824+sidehq-bot[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: sidehq-bot[bot]
+          GIT_COMMITTER_EMAIL: 365352824+sidehq-bot[bot]@users.noreply.github.com
