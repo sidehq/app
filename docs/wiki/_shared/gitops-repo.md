@@ -24,6 +24,7 @@ sources:
   - ../../sources/_shared/2026-12-08-ci-manual-rebuild-and-ghcr-credentials-removal.md
   - ../../sources/_shared/2026-12-08-bump-infra-image-component.md
   - ../../sources/_shared/2026-12-08-bump-infra-first-run.md
+  - ../../sources/_shared/2026-12-08-api-prefix-routes-and-tunnel-terraform.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -48,10 +49,10 @@ Sembrado vacío el 2026-11-09 para dejar registro de cómo empezó ([[adr-kustom
 ```
 argo/          root-app.yaml · bootstrap/values.yaml · projects/{platform,services}.yaml · apps/ · applicationsets/{platform,microservices}.yaml
 templates/microservice/   base de Kustomize: deployment, service, migration-job (hook Sync)
-services/<ms>/            kustomization.yaml · config.env · external-secret.yaml · image/kustomization.yaml (Component con el digest)
+services/<ms>/            kustomization.yaml · config.env · external-secret.yaml · httproute.yaml · image/kustomization.yaml (Component con el digest)
 shared/                   Component de Kustomize con platform.env: config compartida no secreta (JWKS, issuer, audience, Redis)
 platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · network-policies · admission-policies
-terraform/                raíz única: gke · neon · cloudflare (r2, front, access) · maps
+terraform/                raíz única: gke · neon · cloudflare (r2, front, access, tunnel) · maps
 local/                    kind + scripts de la rama infra/k8s (pendiente de decidir)
 ```
 
@@ -127,7 +128,7 @@ Desde el 2026-12-02 el tráfico entra así: `cloudflared` → `envoy-edge` → H
   - `EnvoyProxy` `edge` con resources, un `patch` que le pone limits al sidecar `shutdown-manager` y el Service fijo `envoy-edge` (ClusterIP), que es el destino del tunnel;
   - `GatewayClass` `envoy`;
   - `Gateway` `edge`, con un listener HTTP en el 80 (10080 en el pod) que solo admite rutas de namespaces con `gateway-access: "true"`.
-- **`cloudflared` 2026.11.0** (con digest) en el namespace `cloudflare`. El token llega por ESO desde `cloudflare-tunnel-token`. El tunnel es gestionado desde Cloudflare, así que sus reglas de ingress viven allá.
+- **`cloudflared` 2026.11.0** (con digest) en el namespace `cloudflare`. El token llega por ESO desde `cloudflare-tunnel-token`. El tunnel es gestionado desde Cloudflare, así que sus reglas de ingress viven allá. Desde el 2026-12-08 las define `terraform/cloudflare/tunnel`.
 - **`platform/network-policies/`:** un archivo por namespace, todas de ingress salvo la de `cloudflare`.
 
   | Namespace | Quién entra |
@@ -172,6 +173,7 @@ Escrito el 2026-12-03 en la rama `feat/argo` de `infra`, apilada sobre infra#4.
 - **Overlays:**
   - `config.env` solo tiene las claves no secretas que lee el código, con los hosts del cluster (`ors.ors:8082`, `catalog.catalog-ms:8000`, `users.users-ms:8000`). Los dominios y R2 quedan en `override-me`;
   - `image/kustomization.yaml` (Component) apunta a `ghcr.io/sidehq/<ms>-service:override-me` hasta que el CI escriba el digest. El ApplicationSet usa `services/*`, así que `image/` no genera una app;
+  - `httproute.yaml` (2026-12-08) publica el servicio en `api.<dominio>/<ms>`. Hace `PathPrefix /<ms>` con `URLRewrite` `ReplacePrefixMatch: /` hacia `<ms>:8000`, así que `/users/v1/health` llega como `/v1/health`. No lleva `hostnames`: el hostname vive en el tunnel;
   - `external-secret.yaml` trae la KSA `eso-<ms>`, el SecretStore y `service-secrets`, todo en la wave -1. La KSA tiene que ir en esa misma wave: el SecretStore la usa para autenticarse.
 - **Validado en k3s con Argo 3.6.4 y un git local:**
   - se generaron las 16 apps y se respetaron las waves;
@@ -261,7 +263,11 @@ Desde el 2026-11-11 está escrito y validado con `terraform validate` en el cont
   - CORS de `PUT` desde `app.` donde el navegador sube con URL presignada.
   - Un solo `cloudflare_ruleset` de caché, porque la zona admite uno por fase.
 - **`cloudflare/front`:** proyecto de Pages sin fuente de Git, con el dominio `app.` y su CNAME. El CI corre lint y tests y después `wrangler pages deploy`.
-- **`cloudflare/access`:** Zero Trust Access solo delante de `api.<dominio>/v1/admin/*`. La ruta `/admin` del SPA navega en el cliente y nunca pasaría por Access.
+- **`cloudflare/tunnel` (2026-12-08):** el tunnel `side-edge` gestionado desde Cloudflare.
+  - Ingress: `api.<dominio>` → `http://envoy-edge.envoy-gateway-system:80`, y `http_status:404` para todo lo demás.
+  - El CNAME `api.` va con proxy hacia `<tunnel-id>.cfargotunnel.com`.
+  - La raíz escribe el token en el secreto `cloudflare-tunnel-token` de Secret Manager, de donde lo lee ESO. Es el único secreto que crea Terraform, y el token queda en el state.
+- **`cloudflare/access`:** Zero Trust Access solo delante de `api.<dominio>/<ms>/v1/admin/*`, una regla por cada prefijo de `api_prefixes` (los 4 servicios). La ruta `/admin` del SPA navega en el cliente y nunca pasaría por Access.
   - `options_preflight_bypass` deja que el CORS de FastAPI responda el preflight.
   - La cookie es `HttpOnly` y `SameSite=Lax`, y como `app.` y `api.` son el mismo sitio, viaja sola en los `fetch`.
 - **`maps`:** una key nueva de Maps, restringida a `https://app.<dominio>/*` y a `maps-backend` y `places`. La vieja está en el historial de git y hay que rotarla.
