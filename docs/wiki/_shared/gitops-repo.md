@@ -25,6 +25,7 @@ sources:
   - ../../sources/_shared/2026-12-08-bump-infra-image-component.md
   - ../../sources/_shared/2026-12-08-bump-infra-first-run.md
   - ../../sources/_shared/2026-12-08-api-prefix-routes-and-tunnel-terraform.md
+  - ../../sources/_shared/2026-12-08-edge-tls-and-cookie-secure.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -52,7 +53,7 @@ templates/microservice/   base de Kustomize: deployment, service, migration-job 
 services/<ms>/            kustomization.yaml · config.env · external-secret.yaml · httproute.yaml · image/kustomization.yaml (Component con el digest)
 shared/                   Component de Kustomize con platform.env: config compartida no secreta (JWKS, issuer, audience, Redis)
 platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · network-policies · admission-policies
-terraform/                raíz única: gke · neon · cloudflare (r2, front, access, tunnel) · maps
+terraform/                raíz única: gke · neon · cloudflare (r2, front, access, tunnel, tls) · maps
 local/                    kind + scripts de la rama infra/k8s (pendiente de decidir)
 ```
 
@@ -267,6 +268,9 @@ Desde el 2026-11-11 está escrito y validado con `terraform validate` en el cont
   - Ingress: `api.<dominio>` → `http://envoy-edge.envoy-gateway-system:80`, y `http_status:404` para todo lo demás.
   - El CNAME `api.` va con proxy hacia `<tunnel-id>.cfargotunnel.com`.
   - La raíz escribe el token en el secreto `cloudflare-tunnel-token` de Secret Manager, de donde lo lee ESO. Es el único secreto que crea Terraform, y el token queda en el state.
+- **`cloudflare/tls` (2026-12-08):** el TLS de la zona: `ssl = strict`, `always_use_https`, TLS 1.2 como mínimo y HSTS (6 meses, `include_subdomains`, `nosniff`, sin `preload`).
+  - El certificado del borde es el Universal SSL de Cloudflare. En el cluster no hay certificados: el tunnel va cifrado, y de `cloudflared` al pod el tráfico va en HTTP plano dentro de la red de pods.
+  - `strict` no afecta al tunnel; solo aplica a Pages y R2.
 - **`cloudflare/access`:** Zero Trust Access solo delante de `api.<dominio>/<ms>/v1/admin/*`, una regla por cada prefijo de `api_prefixes` (los 4 servicios). La ruta `/admin` del SPA navega en el cliente y nunca pasaría por Access.
   - `options_preflight_bypass` deja que el CORS de FastAPI responda el preflight.
   - La cookie es `HttpOnly` y `SameSite=Lax`, y como `app.` y `api.` son el mismo sitio, viaja sola en los `fetch`.
