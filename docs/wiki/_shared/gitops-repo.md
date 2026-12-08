@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-05
+last-verified: 2026-12-08
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -21,6 +21,7 @@ sources:
   - ../../sources/_shared/2026-12-03-vap-gitops-only-humans.md
   - ../../sources/_shared/2026-12-05-backend-image-push-ghcr.md
   - ../../sources/_shared/2026-12-05-ghcr-visibility-inherited-public-images.md
+  - ../../sources/_shared/2026-12-08-ci-manual-rebuild-and-ghcr-credentials-removal.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -44,7 +45,7 @@ Sembrado vacío el 2026-11-09 para dejar registro de cómo empezó ([[adr-kustom
 
 ```
 argo/          root-app.yaml · bootstrap/values.yaml · projects/{platform,services}.yaml · apps/ · applicationsets/{platform,microservices}.yaml
-templates/microservice/   base de Kustomize: deployment, service, migration-job (hook Sync), ghcr-credentials
+templates/microservice/   base de Kustomize: deployment, service, migration-job (hook Sync)
 services/<ms>/            kustomization.yaml · config.env · external-secret.yaml
 shared/                   Component de Kustomize con platform.env: config compartida no secreta (JWKS, issuer, audience, Redis)
 platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · network-policies · admission-policies
@@ -70,7 +71,7 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
 - **Convenciones fijas en todos los namespaces:**
   - el ConfigMap `service-config`, que arma `configMapGenerator` y Kustomize renombra con el hash;
   - el Secret `service-secrets`, que entra entero con `envFrom`. Sus claves se llaman como la variable que lee el servicio (`DATABASE_URL` en users, `DATABASE_<SVC>_URL` en los otros tres);
-  - el pull secret `ghcr-credentials`, que la base crea con un ExternalSecret desde `shared-ghcr-credentials`. Sobra desde el 2026-12-05, porque las imágenes son públicas; se quita al ajustar los pods ([[open-items]]);
+  - sin pull secret: las imágenes de GHCR son públicas. El ExternalSecret `ghcr-credentials` y el `imagePullSecrets` del Deployment y del Job se quitaron el 2026-12-08;
   - el puerto `http` 8000.
 - **Deployment:**
   - `replicas: 1`, `revisionHistoryLimit: 2`, requests `500m`/`512Mi` y limits `1`/`2Gi`;
@@ -209,7 +210,7 @@ Escrito el 2026-12-03 en la rama `feat/argo` de `infra`, apilada sobre infra#4.
   - **convención de nombres en Secret Manager:** `<app>-<nombre>`;
   - **el ClusterSecretStore `gcp-secret-manager-shared`:** para lo que de verdad comparten varias apps. Usa la KSA `external-secrets/eso-shared`, solo lee `shared-*` y `conditions.namespaces` lo limita a `keycloak` y los 4 `*-ms`;
   - **`cloudflare`:** lee `cloudflare-*`, con su propia KSA `eso-cloudflare`;
-  - **lo que usa hoy el store compartido:** `shared-keycloak-clients` (Keycloak y users) y `shared-ghcr-credentials` (el pull secret de los 4 `*-ms`). Un ExternalSecret mezcla los dos stores con `dataFrom[].sourceRef.storeRef`;
+  - **lo que usa hoy el store compartido:** `shared-keycloak-clients` (Keycloak y users). `shared-ghcr-credentials` ya no lo lee nadie desde el 2026-12-08. Un ExternalSecret mezcla los dos stores con `dataFrom[].sourceRef.storeRef`;
   - **una excepción, `ors`:** lee `platform-r2-*`, porque el token de R2 es de plataforma y no de ORS. Su ExternalSecret `r2-runtime` extrae el JSON `platform-r2-runtime`, que tiene `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET`;
   - **el controller de ESO no tiene GSA.** Si se compromete, igual expone todo, porque puede pedir tokens de cualquier KSA.
 - **Cómo se juntan:** el pod une las dos fuentes con `envFrom`. `configMapGenerator` no puede leer Secrets del cluster.
