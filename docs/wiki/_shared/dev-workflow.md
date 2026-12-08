@@ -177,7 +177,7 @@ El hook `post-edit-lint.sh` y `scripts/audit.sh` todavía usan `uvx ruff` sin ve
 - Corre después de `build_push`, incluso si falló un servicio, para fijar los que sí se construyeron.
 - Usa un token de la App `sidehq-bot` (`actions/create-github-app-token`, con la variable `INFRA_BOT_CLIENT_ID` y el secreto `INFRA_BOT_PRIVATE_KEY`), limitado a `contents: write` sobre `infra`.
 - `.github/scripts/bump-infra.sh` corre `kustomize edit set image` en `services/<ms>/image/` con la imagen de kustomize fijada por digest. Valida con `kustomize build` y hace un solo commit con el trailer `App-Commit: <sha>`.
-- No tiene grupo de concurrency: uno sin cancelar descarta los runs pendientes del medio. Si el push choca, vuelve a partir del `main` nuevo (hasta 5 intentos). Además, salta un servicio si el `App-Commit` que ya tiene fijado es más nuevo que el suyo, así un re-run viejo no retrocede el digest.
+- No usa un grupo de concurrency: aun con `cancel-in-progress: false`, GitHub cancela los runs pendientes del medio y un servicio que solo tocó uno de ellos se perdería. Si el push choca, vuelve a partir del `main` nuevo (hasta 5 intentos). Además, salta un servicio si el `App-Commit` que ya tiene fijado es más nuevo que el suyo, así un re-run viejo no retrocede el digest.
 
 **Sonar sobre el CI (2026-10-16).** Sonar marcó `uv run` sin `--locked` ni `--no-build`. El paso de tests usa `uv run --no-sync --no-build`: el entorno ya viene de `uv sync --locked`, y `--no-build` se añade solo porque la regla de Sonar es estática. Sigue abierto el aviso de `uv sync` sin `--no-build`, que deja su Quality Gate en "C Security Rating": users necesita compilar `brevo-python` (solo publica sdist) y uv no admite excepciones por paquete. Ver [[open-items]].
 
