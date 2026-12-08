@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-03
+last-verified: 2026-12-08
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -19,6 +19,10 @@ sources:
   - ../../sources/_shared/2026-12-02-keycloak-prod-gateway-private-cluster.md
   - ../../sources/_shared/2026-12-03-argo-app-of-apps-applicationsets.md
   - ../../sources/_shared/2026-12-03-vap-gitops-only-humans.md
+  - ../../sources/_shared/2026-12-05-backend-image-push-ghcr.md
+  - ../../sources/_shared/2026-12-05-ghcr-visibility-inherited-public-images.md
+  - ../../sources/_shared/2026-12-08-ci-manual-rebuild-and-ghcr-credentials-removal.md
+  - ../../sources/_shared/2026-12-08-bump-infra-image-component.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -32,7 +36,7 @@ Lo que se despliega vive en `sidehq/infra` (público), separado del código en `
 ### Repos y nombres
 
 - El 2026-11-09 el monorepo pasó de `raulhiguerac/side` a **`sidehq/app`**, y se creó **`sidehq/infra`**.
-- `sidehq` es un nombre provisional porque viene un rebrand. La org se renombra **antes** de cablear GHCR, workflows reutilizables o el `repoURL` de Argo, porque esas referencias no se redirigen.
+- `sidehq` es un nombre provisional porque viene un rebrand. La org se renombra **antes** de cablear GHCR, workflows reutilizables o el `repoURL` de Argo, porque esas referencias no se redirigen. Desde el 2026-12-05 el CI de `app` ya publica en `ghcr.io/sidehq/…` ([[open-items]]).
 - En local, `infra` se clona en `side/gitops/` (`side/infra/` ya existe con las deps del compose). Está excluido con `.git/info/exclude` de `app` y en el devcontainer aparece en `/workspace/gitops`, porque el compose monta `side/` entero. Cada carpeta tiene su propio `.git`.
 - `infra` tiene SonarCloud con `build.yml` y `sonar-project.properties` (key `sidehq_infra`).
 
@@ -42,8 +46,8 @@ Sembrado vacío el 2026-11-09 para dejar registro de cómo empezó ([[adr-kustom
 
 ```
 argo/          root-app.yaml · bootstrap/values.yaml · projects/{platform,services}.yaml · apps/ · applicationsets/{platform,microservices}.yaml
-templates/microservice/   base de Kustomize: deployment, service, migration-job (hook Sync), ghcr-credentials
-services/<ms>/            kustomization.yaml · config.env · external-secret.yaml
+templates/microservice/   base de Kustomize: deployment, service, migration-job (hook Sync)
+services/<ms>/            kustomization.yaml · config.env · external-secret.yaml · image/kustomization.yaml (Component con el digest)
 shared/                   Component de Kustomize con platform.env: config compartida no secreta (JWKS, issuer, audience, Redis)
 platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · network-policies · admission-policies
 terraform/                raíz única: gke · neon · cloudflare (r2, front, access) · maps
@@ -54,8 +58,8 @@ La rama `infra/k8s` de `app` se trajo con `git subtree split` (4 commits) y lueg
 
 ### Cómo llega un cambio al cluster
 
-1. Merge a `main` en `app` → el CI construye la imagen y la publica.
-2. El CI hace commit en `infra` con el digest nuevo en `services/<ms>/kustomization.yaml`.
+1. Merge a `main` en `app` → el CI construye la imagen y la publica como `ghcr.io/sidehq/<ms>-service:<sha>`, pública ([[dev-workflow]]).
+2. El CI hace commit en `infra` con el digest nuevo en `services/<ms>/image/kustomization.yaml`. Escribe con la GitHub App `sidehq-bot` de la org (`contents: write`, instalada solo en `infra`), porque `GITHUB_TOKEN` no sirve entre repos. Es un único job `bump_infra`, sin matriz: cada build sube su digest como artefacto y el job hace un solo commit, porque cuatro pushes concurrentes a `infra/main` chocarían. **Update 2026-12-08:** implementado; los detalles están en [[dev-workflow]]. Hace push directo a `main`, que no tiene protección: si gana un ruleset, la App necesita bypass.
 3. Argo detecta el commit y sincroniza. La migración corre como hook `Sync` en la wave 0, después de los ExternalSecrets (wave -1) y antes de que roten los pods (wave 1).
 
 Dependabot (o Renovate) no forma parte del CD: solo fija por digest las imágenes upstream (Keycloak, Redis, cloudflared) y mantiene al día las deps.
@@ -64,11 +68,11 @@ Dependabot (o Renovate) no forma parte del CD: solo fija por digest las imágene
 
 Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` (v5.7.1) construye la base, y un overlay de prueba de users comprobó que el hash del ConfigMap se propaga a `envFrom`, que `images:` cambia el Deployment y el Job, y que `labels` con `includeSelectors` llega a los selectores. kubeconform (`-strict`, Kubernetes 1.33) da 22 de 22 recursos válidos, incluidos `platform/` y los CRDs de ESO. El orden de las waves y los hooks se probó en k3s el 2026-12-03 (ver Argo CD); que los pods arranquen, todavía no. La base solo lista recursos; lo propio de cada servicio va en su overlay `services/<ms>/kustomization.yaml` (`configMapGenerator`, `images:`, labels y patches), y el ApplicationSet solo pone nombre, namespace y política de sync.
 
-- **Lo que cada overlay sobrescribe:** `override-me` en el nombre del Deployment, del Service y del contenedor, y el del Job pasa a `<ms>-migrate`. El `images:` del overlay reemplaza la imagen en el Deployment y en el Job a la vez.
+- **Lo que cada overlay sobrescribe:** `override-me` en el nombre del Deployment, del Service y del contenedor, y el del Job pasa a `<ms>-migrate`. El `images:` reemplaza la imagen en el Deployment y en el Job a la vez. Desde el 2026-12-08 vive en el Component `services/<ms>/image/`, porque `kustomize edit set image` reescribe el archivo entero; así el bot solo toca ese archivo y el overlay queda para las personas.
 - **Convenciones fijas en todos los namespaces:**
   - el ConfigMap `service-config`, que arma `configMapGenerator` y Kustomize renombra con el hash;
   - el Secret `service-secrets`, que entra entero con `envFrom`. Sus claves se llaman como la variable que lee el servicio (`DATABASE_URL` en users, `DATABASE_<SVC>_URL` en los otros tres);
-  - el pull secret `ghcr-credentials`, que la base crea con un ExternalSecret desde `shared-ghcr-credentials`;
+  - sin pull secret: las imágenes de GHCR son públicas. Un PR del 2026-12-08 quita el ExternalSecret `ghcr-credentials` y el `imagePullSecrets` del Deployment y del Job ([[open-items]]);
   - el puerto `http` 8000.
 - **Deployment:**
   - `replicas: 1`, `revisionHistoryLimit: 2`, requests `500m`/`512Mi` y limits `1`/`2Gi`;
@@ -166,7 +170,7 @@ Escrito el 2026-12-03 en la rama `feat/argo` de `infra`, apilada sobre infra#4.
   - las dos tienen `prune`, `selfHeal`, `PruneLast=true`, retry (5 intentos, de 10 s a 3 min) y `preserveResourcesOnDeletion`.
 - **Overlays:**
   - `config.env` solo tiene las claves no secretas que lee el código, con los hosts del cluster (`ors.ors:8082`, `catalog.catalog-ms:8000`, `users.users-ms:8000`). Los dominios y R2 quedan en `override-me`;
-  - `images:` apunta a `ghcr.io/sidehq/<ms>-service:override-me` hasta que el CI escriba el digest;
+  - `image/kustomization.yaml` (Component) apunta a `ghcr.io/sidehq/<ms>-service:override-me` hasta que el CI escriba el digest. El ApplicationSet usa `services/*`, así que `image/` no genera una app;
   - `external-secret.yaml` trae la KSA `eso-<ms>`, el SecretStore y `service-secrets`, todo en la wave -1. La KSA tiene que ir en esa misma wave: el SecretStore la usa para autenticarse.
 - **Validado en k3s con Argo 3.6.4 y un git local:**
   - se generaron las 16 apps y se respetaron las waves;
@@ -207,7 +211,7 @@ Escrito el 2026-12-03 en la rama `feat/argo` de `infra`, apilada sobre infra#4.
   - **convención de nombres en Secret Manager:** `<app>-<nombre>`;
   - **el ClusterSecretStore `gcp-secret-manager-shared`:** para lo que de verdad comparten varias apps. Usa la KSA `external-secrets/eso-shared`, solo lee `shared-*` y `conditions.namespaces` lo limita a `keycloak` y los 4 `*-ms`;
   - **`cloudflare`:** lee `cloudflare-*`, con su propia KSA `eso-cloudflare`;
-  - **lo que usa hoy el store compartido:** `shared-keycloak-clients` (Keycloak y users) y `shared-ghcr-credentials` (el pull secret de los 4 `*-ms`). Un ExternalSecret mezcla los dos stores con `dataFrom[].sourceRef.storeRef`;
+  - **lo que usa hoy el store compartido:** `shared-keycloak-clients` (Keycloak y users). `shared-ghcr-credentials` ya no lo lee nadie desde el 2026-12-08. Un ExternalSecret mezcla los dos stores con `dataFrom[].sourceRef.storeRef`;
   - **una excepción, `ors`:** lee `platform-r2-*`, porque el token de R2 es de plataforma y no de ORS. Su ExternalSecret `r2-runtime` extrae el JSON `platform-r2-runtime`, que tiene `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET`;
   - **el controller de ESO no tiene GSA.** Si se compromete, igual expone todo, porque puede pedir tokens de cualquier KSA.
 - **Cómo se juntan:** el pod une las dos fuentes con `envFrom`. `configMapGenerator` no puede leer Secrets del cluster.

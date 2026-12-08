@@ -1,7 +1,7 @@
 ---
 title: ADR-0016 — Kustomize + ApplicationSets en un repo de GitOps aparte, en lugar del chart genérico de Helm
 status: stable
-last-verified: 2026-12-03
+last-verified: 2026-12-08
 owners: [_shared]
 related:
   - "[[gitops-repo]]"
@@ -11,6 +11,8 @@ related:
 sources:
   - ../../../sources/_shared/2026-11-09-sidehq-org-gitops-repo-and-kustomize-layout.md
   - ../../../sources/_shared/2026-12-03-argo-app-of-apps-applicationsets.md
+  - ../../../sources/_shared/2026-12-05-backend-image-push-ghcr.md
+  - ../../../sources/_shared/2026-12-08-bump-infra-image-component.md
 decision-date: 2026-11-09
 decision-status: accepted
 ---
@@ -52,6 +54,10 @@ Los manifiestos viven en `sidehq/infra`, separados del código. Tienen una base 
 - **Config compartida:** `shared/` es un Component de Kustomize que le hace `behavior: merge` a `service-config` con `platform.env`. El overlay crea el ConfigMap desde su `config.env`, porque los generadores del component corren después.
 - **Secretos:** la base los inyecta con `envFrom`, y las claves se llaman como la variable que lee cada servicio.
 - **ApplicationSets:** son dos, `platform` y `microservices`. `namespaces` y `network-policies` van como Applications propias en waves anteriores.
+
+**Update 2026-12-05.** El permiso de escritura sobre `sidehq/infra` se resolvió con la GitHub App `sidehq-bot` y no con un PAT. La App pertenece a la org, su token dura una hora y tiene `contents: write` solo en `infra`. El CI ya publica las imágenes en GHCR; el commit del digest (`bump_infra`) sigue pendiente ([[gitops-repo]]).
+
+**Update 2026-12-08.** El digest ya no va en el `images:` del overlay sino en un Component propio, `services/<ms>/image/kustomization.yaml`. `kustomize edit set image` reescribe el archivo entero, y así el CI solo toca ese archivo. `bump_infra` está implementado ([[gitops-repo]]).
 
 ## Claims
 
