@@ -23,6 +23,7 @@ sources:
   - ../../sources/_shared/2026-12-05-ghcr-visibility-inherited-public-images.md
   - ../../sources/_shared/2026-12-08-ci-manual-rebuild-and-ghcr-credentials-removal.md
   - ../../sources/_shared/2026-12-08-bump-infra-image-component.md
+  - ../../sources/_shared/2026-12-08-bump-infra-first-run.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -59,7 +60,7 @@ La rama `infra/k8s` de `app` se trajo con `git subtree split` (4 commits) y lueg
 ### Cómo llega un cambio al cluster
 
 1. Merge a `main` en `app` → el CI construye la imagen y la publica como `ghcr.io/sidehq/<ms>-service:<sha>`, pública ([[dev-workflow]]).
-2. El CI hace commit en `infra` con el digest nuevo en `services/<ms>/image/kustomization.yaml`. Escribe con la GitHub App `sidehq-bot` de la org (`contents: write`, instalada solo en `infra`), porque `GITHUB_TOKEN` no sirve entre repos. Es un único job `bump_infra`, sin matriz: cada build sube su digest como artefacto y el job hace un solo commit, porque cuatro pushes concurrentes a `infra/main` chocarían. **Update 2026-12-08:** implementado; los detalles están en [[dev-workflow]]. Hace push directo a `main`, que no tiene protección: si gana un ruleset, la App necesita bypass.
+2. El CI hace commit en `infra` con el digest nuevo en `services/<ms>/image/kustomization.yaml`. Escribe con la GitHub App `sidehq-bot` de la org (`contents: write`, instalada solo en `infra`), porque `GITHUB_TOKEN` no sirve entre repos. Es un único job `bump_infra`, sin matriz: cada build sube su digest como artefacto y el job hace un solo commit, porque cuatro pushes concurrentes a `infra/main` chocarían. **Update 2026-12-08:** implementado y verificado en el primer run: `sidehq-bot[bot]` fijó los 4 digests en un solo commit. Los detalles están en [[dev-workflow]]. Hace push directo a `main`, que no tiene protección: si gana un ruleset, la App necesita bypass.
 3. Argo detecta el commit y sincroniza. La migración corre como hook `Sync` en la wave 0, después de los ExternalSecrets (wave -1) y antes de que roten los pods (wave 1).
 
 Dependabot (o Renovate) no forma parte del CD: solo fija por digest las imágenes upstream (Keycloak, Redis, cloudflared) y mantiene al día las deps.
@@ -72,7 +73,7 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
 - **Convenciones fijas en todos los namespaces:**
   - el ConfigMap `service-config`, que arma `configMapGenerator` y Kustomize renombra con el hash;
   - el Secret `service-secrets`, que entra entero con `envFrom`. Sus claves se llaman como la variable que lee el servicio (`DATABASE_URL` en users, `DATABASE_<SVC>_URL` en los otros tres);
-  - sin pull secret: las imágenes de GHCR son públicas. Un PR del 2026-12-08 quita el ExternalSecret `ghcr-credentials` y el `imagePullSecrets` del Deployment y del Job ([[open-items]]);
+  - sin pull secret: las imágenes de GHCR son públicas. El ExternalSecret `ghcr-credentials` y el `imagePullSecrets` del Deployment y del Job se quitaron el 2026-12-08 (`infra` #6). Un pull anónimo de las 4 imágenes responde 200;
   - el puerto `http` 8000.
 - **Deployment:**
   - `replicas: 1`, `revisionHistoryLimit: 2`, requests `500m`/`512Mi` y limits `1`/`2Gi`;
