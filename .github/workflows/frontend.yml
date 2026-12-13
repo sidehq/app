@@ -63,7 +63,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Lint
         run: npm run lint:check
@@ -77,7 +77,7 @@ jobs:
       - name: Build
         run: npm run build
 
-  ci-ok:
+  front-ci-ok:
     if: always()
     needs: [changes, lint_and_test]
     runs-on: ubuntu-latest
@@ -88,7 +88,7 @@ jobs:
         run: exit 1
 
   cloudflare_push:
-    needs: [ci-ok, lint_and_test]
+    needs: [front-ci-ok, lint_and_test]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.lint_and_test.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -132,7 +132,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Build
         run: npm run build
