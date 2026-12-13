@@ -12,7 +12,7 @@ Wiki del monorepo `side`. Si es tu primera vez aquí, lee [CONVENTIONS.md](CONVE
 - [architecture](wiki/_shared/architecture.md) — visión global del monorepo, hex pattern, patrones de comunicación (sync HTTP + async messaging), decisiones cross-cutting
 - [dev-workflow](wiki/_shared/dev-workflow.md) — reglas de trabajo: discuss-before-code (CLAUDE.md) + pre-commit hook de wiki staleness
 - [local-bootstrap](wiki/_shared/local-bootstrap.md) — como levantar el monorepo en una maquina limpia: topologia del compose, los one-shots de infra, que viaja por git y que por R2
-- [gitops-repo](wiki/_shared/gitops-repo.md) — repo `sidehq/infra`: layout de Kustomize + ApplicationSets, flujo de CD por digest, base de Kustomize de los microservicios (migración PreSync), platform (Redis, Keycloak con la semilla del realm en R2), ESO con una GSA por namespace y condición por prefijo, Terraform (gke, neon, cloudflare, maps)
+- [gitops-repo](wiki/_shared/gitops-repo.md) — repo `sidehq/infra`: layout de Kustomize + ApplicationSets, flujo de CD por digest, base de Kustomize de los microservicios (migración PreSync), platform (Redis, Keycloak con la semilla del realm en R2), ESO con una GSA por namespace y condición por prefijo, monitoreo con kube-prometheus-stack, Terraform (gke con 4 nodos spot en dos pools, neon, cloudflare, maps)
 - [open-items](wiki/_shared/open-items.md) — backlog vivo de gaps y deuda técnica cross-service (checklist marcable entre sesiones)
 - [project-roadmap-2026](wiki/_shared/project-roadmap-2026.md) — fases del producto: completado (catálogo, users, AVM), en progreso (properties), pendiente (infra en GKE con Argo + Kustomize, heatmap DWH, notifications-ms, payments-ms)
 - [business-model](wiki/_shared/business-model.md) — monetización por fases (promocionados, comisiones, B2B data, FinTech), análisis competitivo (Cerouno, Rentpana, Habi), moat y features planeadas
@@ -99,7 +99,7 @@ Wiki del monorepo `side`. Si es tu primera vez aquí, lee [CONVENTIONS.md](CONVE
 - [frontend-admin-panel](wiki/frontend/flows/frontend-admin-panel.md) — panel admin embebido: nav gating, rutas `requiresAdmin`, fix de race en el guard, hub view, tabs como rutas hijas, modal de bulk upload en 3 pasos (presigned PUT), tabla de moderación + panel de vista previa, promociones, imports, 11 de 23 endpoints cableados, diseño de la sección de catálogo (siluetas d3-geo + mapa Leaflet); tab de barrios cableada (filtro en cascada, tabla con siluetas, mapa con vecinos); las cuatro tabs de catálogo cableadas (17 de 17 endpoints, saltos País → Divisiones → Localidades → Barrios) sobre piezas compartidas (`useAdminPage`, `AdminFormModal`, `CascadeSelectFields`)
 
 ### runbook/
-- [frontend-local-dev](wiki/frontend/runbook/frontend-local-dev.md) — `npm run serve` port 8080, env vars, levantar backends a mano, 10 known gaps
+- [frontend-local-dev](wiki/frontend/runbook/frontend-local-dev.md) — `npm run serve` port 8080, env vars, tests con Vitest, levantar backends a mano, 10 known gaps
 
 ### adrs/
 - [ADR-0001 — Vue CLI hoy, migración a Vite diferida](wiki/frontend/adrs/adr-vue-cli-deferred-vite-migration.md)

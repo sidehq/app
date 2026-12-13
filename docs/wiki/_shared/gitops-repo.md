@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-08
+last-verified: 2026-12-13
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -26,6 +26,8 @@ sources:
   - ../../sources/_shared/2026-12-08-bump-infra-first-run.md
   - ../../sources/_shared/2026-12-08-api-prefix-routes-and-tunnel-terraform.md
   - ../../sources/_shared/2026-12-08-edge-tls-and-cookie-secure.md
+  - ../../sources/_shared/2026-12-13-cluster-monitoring-and-node-pools.md
+  - ../../sources/_shared/2026-12-13-backend-dockerfiles-nonroot.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -52,7 +54,7 @@ argo/          root-app.yaml · bootstrap/values.yaml · projects/{platform,serv
 templates/microservice/   base de Kustomize: deployment, service, migration-job (hook Sync)
 services/<ms>/            kustomization.yaml · config.env · external-secret.yaml · httproute.yaml · image/kustomization.yaml (Component con el digest)
 shared/                   Component de Kustomize con platform.env: config compartida no secreta (JWKS, issuer, audience, Redis)
-platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · network-policies · admission-policies
+platform/                 namespaces · keycloak · redis · kafka · ors · external-secrets · cloudflared · envoy-gateway · monitoring · network-policies · admission-policies
 terraform/                raíz única: gke · neon · cloudflare (r2, front, access, tunnel, tls) · maps
 local/                    kind + scripts de la rama infra/k8s (pendiente de decidir)
 ```
@@ -80,13 +82,13 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
 - **Deployment:**
   - `replicas: 1`, `revisionHistoryLimit: 2`, requests `500m`/`512Mi` y limits `1`/`2Gi`;
   - probes sobre `/v1/health`: startup con 150 s de margen, readiness, y liveness con `timeoutSeconds: 3`;
-  - non-root con UID 10001, `readOnlyRootFilesystem` con `/tmp` en un `emptyDir` y `HOME=/tmp`, `drop: [ALL]` y sin token de SA;
+  - non-root con UID 10001, `readOnlyRootFilesystem` con `/tmp` en un `emptyDir` y `HOME=/tmp`, `drop: [ALL]` y sin token de SA. Desde el 2026-12-13 (`app` #51) los Dockerfiles declaran `USER 10001:10001` y arrancan con `/app/.venv/bin/uvicorn`: `uv run` intentaba sincronizar `.venv` sobre el filesystem de solo lectura y el pod no levantaba;
   - labels `app.kubernetes.io/{name, part-of: side-ms, managed-by: argo}`.
 - **Migración:** un Job con hook `Sync` en la wave 0 (el Deployment va en la 1), con la misma imagen y el mismo digest que el Deployment. No es `PreSync` porque, en el primer sync, `PreSync` corre antes de que exista el Secret de ESO. Corre `/app/.venv/bin/alembic -c /app/src/app/alembic.ini upgrade head`, igual en los 4 servicios. Una imagen aparte no sirve: el `env.py` de alembic importa los modelos de la app.
 
 ### Platform
 
-- **Namespaces:** `users-ms`, `catalog-ms`, `properties-ms`, `analytics-ms`, `platform`, `keycloak`, `ors`, `cloudflare` y `envoy-gateway-system`. Los 4 `*-ms` llevan el label `gateway-access: "true"`, que les permite colgar rutas del Gateway. Redis, Keycloak, Kafka y ORS llevan `part-of: side-infra` y no usan operadores; `local/scripts/02-plataforma.sh` ya no instala Strimzi.
+- **Namespaces:** `users-ms`, `catalog-ms`, `properties-ms`, `analytics-ms`, `platform`, `keycloak`, `ors`, `cloudflare`, `envoy-gateway-system` y `monitoring`. Los 4 `*-ms` llevan el label `gateway-access: "true"`, que les permite colgar rutas del Gateway. Redis, Keycloak, Kafka y ORS llevan `part-of: side-infra` y no usan operadores; `local/scripts/02-plataforma.sh` ya no instala Strimzi.
 - **Resources (2026-12-02):** todos los contenedores, initContainers incluidos, tienen requests y limits de CPU, memoria y `ephemeral-storage` (reglas S6864/S6873/S6892/S6897/S6870 de Sonar). El limit de `ephemeral-storage` cubre los `emptyDir` del pod, porque kubelet los suma al límite del pod: Kafka 2Gi contra 1,5Gi de `emptyDir`, ORS 2Gi contra 1,25Gi.
 - **Redis:** es solo caché.
   - imagen fijada por digest;
@@ -117,6 +119,28 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
   - **`init.sh`:** corre en el Job `keycloak-init`, con hook `PostSync`.
   - **Paso manual:** un cambio en el bucket no dispara a Argo; hay que darle Sync a mano.
 
+### Monitoreo
+
+Desde el 2026-12-13 (`infra` #9) el cluster tiene métricas y alertas.
+
+- **kube-prometheus-stack 93.11.1** es una app de Argo en la wave -2, con `ServerSideApply` por los CRDs, en el namespace `monitoring`. Así `PodMonitor` y `PrometheusRule` ya existen cuando el ApplicationSet `platform` sincroniza en la -1.
+- **Lo que GKE gestiona queda apagado:** etcd, scheduler, controller-manager, kube-proxy y CoreDNS, con sus reglas por defecto. kube-dns queda prendido. Managed Prometheus de GKE también está apagado en Terraform, para no recolectar dos veces.
+- **Prometheus guarda en un PVC de 10Gi** (`standard-rwo`), con 7 días o 8 GB de retención. Es una excepción a [[adr-stateless-cluster-external-data]]: sin el PVC, cada reciclaje de un nodo spot borra el historial.
+- **Grafana no crea usuario admin** (`GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION`). Se entra con `kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80` como Editor anónimo, con el login apagado. Así no hay contraseña que guardar, y el password aleatorio del chart no deja la app desincronizada en Argo. La VAP no cubre `port-forward`.
+- **Alertmanager no tiene receiver todavía:** las alertas se ven en su UI.
+- **Cada componente lleva su `monitoring.yaml`** con el PodMonitor y sus reglas:
+
+  | Componente | Puerto | Alertas |
+  |---|---|---|
+  | Gateway `edge` | 19001 | por ruta: sin endpoints sanos, más de 5 % de 5xx y p95 > 1 s, con un mínimo de 3 req/min |
+  | `cloudflared` | 2000 | tunnel sin conexiones a Cloudflare |
+  | Keycloak | 9000 | logins con error por realm, requests esperando conexión a la base y heap > 85 % después del GC |
+  | ESO | `metrics` | un ExternalSecret sin `Ready` por 15 minutos |
+  | Workloads de plataforma (`platform/monitoring/`, fuera de `*-ms`) | — | Deployment sin réplicas disponibles, OOMKilled y pods desalojados |
+
+  Keycloak exporta con `KC_METRICS_ENABLED` y `KC_FEATURES=user-event-metrics` en `keycloak.env`. CrashLoopBackOff, nodos caídos y la salud de Prometheus vienen de las reglas del chart.
+- **Validado sin cluster:** `kubeconform` 49/49, `promtool check rules` y `promtool test rules` con casos negativos, y `helm template` con límites en todos los contenedores.
+
 ### Entrada y NetworkPolicies
 
 Desde el 2026-12-02 el tráfico entra así: `cloudflared` → `envoy-edge` → HTTPRoutes. Se validó en un k3s con enforcement de NetworkPolicies.
@@ -130,17 +154,18 @@ Desde el 2026-12-02 el tráfico entra así: `cloudflared` → `envoy-edge` → H
   - `GatewayClass` `envoy`;
   - `Gateway` `edge`, con un listener HTTP en el 80 (10080 en el pod) que solo admite rutas de namespaces con `gateway-access: "true"`.
 - **`cloudflared` 2026.11.0** (con digest) en el namespace `cloudflare`. El token llega por ESO desde `cloudflare-tunnel-token`. El tunnel es gestionado desde Cloudflare, así que sus reglas de ingress viven allá. Desde el 2026-12-08 las define `terraform/cloudflare/tunnel`.
-- **`platform/network-policies/`:** un archivo por namespace, todas de ingress salvo la de `cloudflare`.
+- **`platform/network-policies/`:** un archivo por namespace, todas de ingress salvo la de `cloudflare`, que también limita el egress.
 
   | Namespace | Quién entra |
   |---|---|
   | `users-ms`, `catalog-ms` | Envoy del Gateway y `properties-ms` |
   | `properties-ms`, `analytics-ms` | Envoy del Gateway |
-  | `keycloak` | los 4 `*-ms` en el 8080 y su propio namespace (Job de init); el Gateway no |
+  | `keycloak` | los 4 `*-ms` en el 8080, su propio namespace (Job de init) y Prometheus en el 9000; el Gateway no |
   | `platform` | Redis (6379) para los 4 `*-ms`; Kafka (9092) solo para `analytics-ms` |
   | `ors` | `catalog-ms` en el 8082 |
-  | `envoy-gateway-system` | al proxy, solo `cloudflared` en el 10080. El controlador queda libre por el xDS y el webhook |
-  | `cloudflare` | nadie. Su egress solo permite DNS, el edge de Cloudflare (7844 TCP/UDP y 443, fuera de rangos privados) y el Envoy: el tunnel no llega directo a ningún Service |
+  | `envoy-gateway-system` | al proxy, `cloudflared` en el 10080 y Prometheus en el 19001. El controlador queda libre por el xDS y el webhook |
+  | `cloudflare` | Prometheus en el 2000. Su egress solo permite DNS, el edge de Cloudflare (7844 TCP/UDP y 443, fuera de rangos privados) y el Envoy: el tunnel no llega directo a ningún Service |
+  | `monitoring` | solo su propio namespace, salvo el webhook del operador |
 
 ### Argo CD
 
@@ -160,7 +185,7 @@ Escrito el 2026-12-03 en la rama `feat/argo` de `infra`, apilada sobre infra#4.
   | -5 | AppProjects `platform` y `services` |
   | -4 | `namespaces` |
   | -3 | `network-policies`: ningún workload arranca sin sus policies |
-  | -2 | `external-secrets-operator` (chart 2.15.0) y `envoy-gateway-controller` (v1.10.0). Ambos con `ServerSideApply`, porque los CRDs no caben en un apply del lado del cliente |
+  | -2 | `external-secrets-operator` (chart 2.15.0), `envoy-gateway-controller` (v1.10.0) y `kube-prometheus-stack` (93.11.1). Los tres con `ServerSideApply`, porque los CRDs no caben en un apply del lado del cliente |
   | -1 | ApplicationSet `platform` |
   | 0 | ApplicationSet `microservices` |
 
@@ -253,7 +278,8 @@ Desde el 2026-11-11 está escrito y validado con `terraform validate` en el cont
 - **`gke`** (adaptado de `pde`, sin Cloud SQL ni Airflow): submódulos `services`, `network`, `cluster` e `identity`.
   - CIDR: nodos `10.10.0.0/24`, pods `10.20.0.0/20` y services `10.30.0.0/22`.
   - 64 pods por nodo, que en GKE es un /25 por nodo.
-  - Nodos `spot` con una cuenta propia (`roles/container.defaultNodeServiceAccount`).
+  - Nodos `spot` con una cuenta propia (`roles/container.defaultNodeServiceAccount`). Desde el 2026-12-13 (`infra` #10) son 4 en dos pools, definidos en el mapa `node_pools`: `medium` con 2 `e2-standard-4` y `small` con 2 `e2-standard-2`.
+  - Managed Prometheus apagado en `monitoring_config`: las métricas las junta kube-prometheus-stack.
   - Workload Identity con `GKE_METADATA`. El módulo `identity` recibe un mapa `{ namespace, secret_prefix }` y crea una GSA `eso-<app>` por entrada (keycloak, users, catalog, properties, analytics, ors, cloudflare y shared), con `secretAccessor` condicionado a su prefijo. Una validación exige que el prefijo termine en `-`.
 - **`neon`:** un `neon_project` por servicio, porque las cuotas del plan Free son por project.
   - Las bases se llaman como en dev y la branch es `main`.
@@ -263,7 +289,7 @@ Desde el 2026-11-11 está escrito y validado con `terraform validate` en el cont
   - Públicos: `img.` con TTL largo, porque las keys tienen UUID, y `avatars.` con TTL corto, porque la foto se sobrescribe en la misma key.
   - CORS de `PUT` desde `app.` donde el navegador sube con URL presignada.
   - Un solo `cloudflare_ruleset` de caché, porque la zona admite uno por fase.
-- **`cloudflare/front`:** proyecto de Pages sin fuente de Git, con el dominio `app.` y su CNAME. El CI corre lint y tests y después `wrangler pages deploy`.
+- **`cloudflare/front`:** proyecto de Pages sin fuente de Git, con el dominio `app.` y su CNAME. El deploy lo hace el workflow del front en `app` con `wrangler pages deploy` ([[dev-workflow]]).
 - **`cloudflare/tunnel` (2026-12-08):** el tunnel `side-edge` gestionado desde Cloudflare.
   - Ingress: `api.<dominio>` → `http://envoy-edge.envoy-gateway-system:80`, y `http_status:404` para todo lo demás.
   - El CNAME `api.` va con proxy hacia `<tunnel-id>.cfargotunnel.com`.
@@ -281,4 +307,5 @@ Desde el 2026-11-11 está escrito y validado con `terraform validate` en el cont
 - La rama `infra/k8s` sigue existiendo en `sidehq/app` con el chart genérico en `k8s/charts/microservice/` (`git show origin/infra/k8s:k8s/charts/microservice/Chart.yaml`).
 - El servicio `develop` del compose monta la raíz del repo en `/workspace` ([docker-compose.yml](docker-compose.yml)).
 - Los 4 Dockerfiles del backend levantan uvicorn en el puerto 8000 ([users Dockerfile](backend/users-service/Dockerfile)).
+- Los 4 Dockerfiles del backend corren como `USER 10001:10001` y arrancan con `/app/.venv/bin/uvicorn` ([users Dockerfile](backend/users-service/Dockerfile)).
 - Los `alembic.ini` de los 4 servicios usan `script_location = %(here)s/migrations` ([users alembic.ini](backend/users-service/src/app/alembic.ini)).

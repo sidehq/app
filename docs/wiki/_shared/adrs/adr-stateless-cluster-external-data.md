@@ -1,7 +1,7 @@
 ---
 title: ADR-0011 — Cluster sin estado para la demo pública; datos en Neon y R2, Redis efímero adentro
 status: draft
-last-verified: 2026-12-01
+last-verified: 2026-12-13
 owners: [_shared]
 related:
   - "[[project-roadmap-2026]]"
@@ -17,6 +17,7 @@ sources:
   - ../../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md
   - ../../../sources/_shared/2026-11-11-terraform-gke-neon-cloudflare-modules.md
   - ../../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
+  - ../../../sources/_shared/2026-12-13-cluster-monitoring-and-node-pools.md
 decision-date: 2026-10-05
 decision-status: accepted
 ---
@@ -75,6 +76,8 @@ INTERNET → CLOUDFLARE (DNS · CDN · WAF · DDoS · rate limit)
 - **Kafka:** perder los mensajes cuando se recrea el pod es aceptable; lo cubren un batch job con cron y un consumo idempotente. Los topics se crean en el `postStart` del broker.
 - **ORS:** un initContainer baja de R2 el `.pbf` (no el grafo), y el grafo se reconstruye en cada arranque (~40 s con Bogotá).
 
+**Update 2026-12-13.** Excepción: **Prometheus guarda en un PVC de 10Gi** (`standard-rwo`, 7 días o 8 GB de retención). Sin él, cada vez que GCP recicla un nodo spot se pierde el historial de métricas. Al mudar el cluster se pierden solo las métricas: no son datos de la app ([[gitops-repo]]).
+
 ## Alternativas consideradas
 
 - **Supabase gratis para Postgres:** pausa el proyecto tras una semana sin actividad, y una demo de visitas esporádicas quedaría caída hasta reactivarla a mano. Además solo da 2 proyectos, lo que obliga a juntar servicios.
@@ -100,8 +103,8 @@ INTERNET → CLOUDFLARE (DNS · CDN · WAF · DDoS · rate limit)
 La forma ya es de producción (cluster desechable, Cloudflare delante, sin IP pública, GitOps); la operación no. Lo que faltaría para llamarla production grade a escala MVP:
 
 - **Tiers gratis fuera del camino crítico:** Neon pago o Cloud SQL, y Keycloak en una base que no se suspenda (hoy el primer login tras la inactividad tarda o falla), con `pool_pre_ping` en todos los engines.
-- **CI por PR** (lint, typecheck, tests) antes de que Argo despliegue.
-- **Observabilidad mínima:** chequeo de uptime y captura de errores.
+- **CI por PR** (lint, typecheck, tests) antes de que Argo despliegue. **Update 2026-12-13:** existe en back y front ([[dev-workflow]]); falta exigir `back-ci-ok` y `front-ci-ok` en el ruleset de `main`.
+- **Observabilidad mínima:** chequeo de uptime y captura de errores. **Update 2026-12-13:** el cluster ya tiene Prometheus y Grafana con alertas por componente; falta el destino de las alertas, un Watchdog externo y las métricas de los servicios ([[gitops-repo]]).
 - **Restore probado** al menos una vez.
 - **Secrets fuera de los values de Helm.**
 - **Redundancia** donde importe: Kafka de un broker y Redis efímero son aceptables solo para la demo.
