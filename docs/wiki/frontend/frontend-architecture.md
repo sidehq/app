@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna del frontend
 status: draft
-last-verified: 2026-10-24
+last-verified: 2026-12-08
 owners: [frontend]
 related:
   - "[[architecture]]"
@@ -52,6 +52,7 @@ sources:
   - ../../sources/frontend/2026-10-16-shared-buttons.md
   - ../../sources/frontend/2026-10-16-shared-inputs-and-color-tokens.md
   - ../../sources/frontend/2026-10-18-reset-and-reactivation-front-gaps.md
+  - ../../sources/_shared/2026-12-08-front-build-time-vars-and-api-urls.md
 ---
 
 ## TL;DR
@@ -429,7 +430,10 @@ devServer: {
 
 **Por qué existe el proxy**: Chrome bloquea subresource requests (`fetch`/XHR) entre puertos distintos de `localhost` en un devcontainer — VS Code port forwarding agrega una capa Node.js que interactúa mal con el mecanismo de reutilización de conexiones keep-alive de Chrome (el request queda stalled indefinidamente sin error). Firefox no tiene este problema. El proxy hace que el browser siempre hable con `localhost:8080` (same-origin, sin CORS, sin problema de Chrome); webpack reenvía internamente dentro del container.
 
-Para producción: setear `VUE_APP_USERS_URL`, `VUE_APP_CATALOG_URL`, `VUE_APP_AVM_URL`, `VUE_APP_PROPERTIES_URL` con las URLs reales — `config/index.ts` las prioriza sobre el default del proxy.
+Para producción: setear `VUE_APP_USERS_URL`, `VUE_APP_CATALOG_URL`, `VUE_APP_AVM_URL`, `VUE_APP_PROPERTIES_URL` con las URLs reales — `config/index.ts` las prioriza sobre el default del proxy. **Update 2026-12-08:**
+- Los valores son `https://api.<dominio>/<ms>`, con `/users`, `/catalog`, `/properties` y `/analytics` (AVM). El Gateway quita el prefijo, igual que el proxy de dev ([[gitops-repo]]). `VUE_APP_IPAPI_URL` es externa y no cambia.
+- Se fijan al compilar, desde el Environment `production` de GitHub. Las variables del proyecto de Pages no aplican con `wrangler pages deploy`, porque solo sirven cuando Pages compila desde Git. No hace falta un `config.js` en runtime: hay un solo entorno.
+- Hay que llamar siempre a los paths exactos. Una redirección de FastAPI (por ejemplo `redirect_slashes`) sale sin el prefijo y con `http://`.
 
 ## Caching local
 
