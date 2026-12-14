@@ -1,9 +1,10 @@
 ---
 title: Open items — gaps y deuda técnica cross-service
 status: draft
-last-verified: 2026-12-08
+last-verified: 2026-12-14
 owners: [_shared]
 related:
+  - "[[frontend-components-catalog]]"
   - "[[gitops-repo]]"
   - "[[adr-kustomize-applicationsets-gitops]]"
   - "[[architecture]]"
@@ -226,7 +227,9 @@ Auditoría de endpoints admin 2026-07-17 (motivada por la revisión de bulk crea
 
 ### frontend — deuda pequeña
 
-- [ ] **Login y Register no usan `AuthLayout`.** Repiten a mano el layout de dos paneles que Forgot y Reset ya toman de `AuthLayout` (ilustración, título y subtítulo por props; `#aside` para extras). Al migrarlas, Login pasa sus bullets por `#aside`, pero su título lleva un `<span>` con `text-brand-accent`, así que hace falta un slot de título o aceptar el título plano. Detectado 2026-10-24. Ver [[frontend-architecture]].
+- [ ] **El carousel de fotos puede abrir en la foto equivocada.** `PhotoGalleryPopup` mueve el slide con un `watch` sobre `startIndex`. Si se abre la foto 1, se avanza hasta la 3, se cierra y se vuelve a tocar la 1, `startIndex` no cambia, el `watch` no se dispara y el carousel abre en la 3. Arreglo: fijar el slide cuando `isOpen` pasa a `true`. Detectado 2026-12-14. Ver [[frontend-components-catalog]].
+- [ ] **El detalle de propiedad se queda en el skeleton si el fetch falla.** El `onMounted` de `PropertyDetailView` no tiene `try`: con un 404 o un error de red, `loading` nunca pasa a `false` y nunca se muestra "Propiedad no encontrada". Detectado 2026-12-14.
+- [ ] **Login y Register no usan `AuthLayout`.** Repiten a mano el layout de dos paneles que Forgot y Reset ya toman de `AuthLayout` (ilustración, título y subtítulo por props; `#aside` para extras). Al migrarlas, Login pasa sus bullets por `#aside`, pero su título lleva un `<span>` con `text-brand-accent`, así que hace falta un slot de título o aceptar el título plano. Detectado 2026-10-24. Ver [[frontend-architecture]]. **Update 2026-12-14:** sigue igual; `AuthLayout` lo usan solo Forgot, Reset y Reactivate. Ver [[frontend-components-catalog]].
 - [ ] **Las ilustraciones de la mascota pesan más de medio mega cada una.** `reset-password.svg` pesa 620 KB (244 KB con gzip, 894 paths) y `secure-account.svg` 582 KB: son imágenes vectorizadas con cientos de paths, y además del peso cuestan al dibujarse. Opciones: pasarlas por SVGO (suele recortar 30–60% sin cambiar nada) o exportarlas a WebP al tamaño en que se muestran, perdiendo la escala sin límite. Las ilustraciones nuevas de la mascota tienen que salir de la misma herramienta de generación: un SVG escrito a mano en la misma paleta no se parece (probado 2026-10-24). Detectado 2026-10-24. Ver [[frontend-architecture]].
 - [ ] **`frontend/.env.development` saltea el proxy de dev.** Define `VUE_APP_*_URL=http://localhost:800x` y `config/index.ts` las prefiere sobre `/api/*`, así que el front llama directo a cada backend y CORS aplica (con `withCredentials` exige orígenes explícitos). La intención es el proxy: quitar esas variables del `.env.development`. Detectado 2026-10-04. Ver [[frontend-local-dev]].
 - [ ] **El contrato front↔back se escribe a mano en los dos lados, y hoy rompió el front dos veces en runtime.** El backend emite OpenAPI, pero los tipos de `types/admin.ts` y los paths de `constants/propertiesEndpoints.ts` se mantienen a mano. El 2026-08-09 eso falló dos veces en el mismo día: las props `allowed_*` llegaron `undefined` contra un backend que todavía no las servía —el `.map` reventaba el panel entero, mitigado con defaults— y el listado de promociones cambió de array a página, rompiendo la vista hasta adaptarla. Ninguna de las dos las detecta el build: el front compila igual porque los tipos dicen lo que uno escribió, no lo que el servidor responde. Generar los tipos desde el OpenAPI de cada servicio elimina la clase entera; el costo es sumar un paso de generación al flujo de build. Ver [[frontend-architecture]], [[frontend-admin-panel]].
@@ -376,6 +379,7 @@ Detectados 2026-09-27 cruzando la rama con `main`; la rama salió antes de los c
 
 ### Consistencia / wiki
 
+- [ ] **Mapas de flujo de las pantallas que faltan.** Hay páginas para onboarding, admin, crear, editar y POIs; faltan feed (lista y mapa), detalle de propiedad, dashboard, settings y auth. Formato: quién hace el fetch, quién es dueño del estado y qué eventos suben, con el árbol de componentes. Detectado 2026-12-14. Ver [[frontend-components-catalog]].
 - [ ] **Divergencia de patrones de worker** (proceso separado en analytics vs APScheduler in-process en users). Documentada en [[adr-apscheduler-in-process-worker]]; revisar al escalar (N réplicas → N schedulers).
 - [ ] **Layout de `api/deps` y `api/routes` distinto entre servicios.** Desde 2026-10-18 users-service agrupa los providers de infra en `api/deps/shared/` (`cache`, `db`, `email`, `identity_provider`, `storage`) y separa `routes/user/` en `account` y `profile`. properties y catalog todavía tienen los providers dentro del módulo de su contexto principal (`listing.py`, `geo_catalog.py`). No tienen duplicados, así que es solo por consistencia.
 - [ ] **Huérfanos del wiki.** Agregar *links* entrantes a [[catalog-service-mapbox]], [[adr-admin-division-single-level]], [[adr-geojson-upload-pattern]], [[analytics-service-testing]] (hoy solo alcanzables desde INDEX).
