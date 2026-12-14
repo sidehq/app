@@ -64,7 +64,7 @@ jobs:
     with:
       path: backend/${{ matrix.service }}
 
-  ci-ok:
+  back-ci-ok:
     if: always()
     needs: [changes, lint_and_test]
     runs-on: ubuntu-latest
@@ -75,7 +75,7 @@ jobs:
         run: exit 1
 
   build_push:
-    needs: [changes, ci-ok]
+    needs: [changes, back-ci-ok]
     # Only main: a manual run from another branch must not publish images.
     if: github.ref == 'refs/heads/main' && needs.changes.outputs.services != '[]'
     permissions:
