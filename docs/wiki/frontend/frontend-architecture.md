@@ -1,9 +1,10 @@
 ---
 title: Arquitectura interna del frontend
 status: draft
-last-verified: 2026-12-08
+last-verified: 2026-12-14
 owners: [frontend]
 related:
+  - "[[frontend-components-catalog]]"
   - "[[architecture]]"
   - "[[adr-no-component-library]]"
   - "[[adr-tanstack-table]]"
@@ -449,6 +450,8 @@ Para producción: setear `VUE_APP_USERS_URL`, `VUE_APP_CATALOG_URL`, `VUE_APP_AV
 Keys centralizadas en `STORAGE_KEYS` del `config/index.ts`. `ONBOARDING_DISMISSED` es una función `(accountId) => key`, no un string fijo — mismo patrón que `CITIES_BY_COUNTRY`/`NEIGHBORHOODS_BY_LOCALITY`. No hay invalidación explícita — depende del clear del browser.
 
 ## Components organization
+
+Qué reutilizable usar y de dónde saca sus datos cada uno (primitivo, wrapper de dominio o autocontenido): [[frontend-components-catalog]].
 
 | Carpeta | Propósito |
 |---|---|
