@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna de analytics-service
 status: draft
-last-verified: 2026-06-16
+last-verified: 2026-12-14
 owners: [analytics-service]
 related:
   - "[[architecture]]"
@@ -9,11 +9,13 @@ related:
   - "[[analytics-service-prediction]]"
   - "[[analytics-service-mlflow]]"
   - "[[analytics-service-kafka-consumer]]"
+  - "[[backend-logging]]"
 sources:
   - ../../sources/analytics-service/2026-05-19-foundational-qa.md
   - ../../sources/analytics-service/2026-05-20-prediction-wiring-and-batch-uc.md
   - ../../sources/analytics-service/2026-05-20-kafka-consumer-design.md
   - ../../sources/analytics-service/2026-05-23-worker-runner-kafka-idempotency.md
+  - ../../sources/_shared/2026-12-14-backend-structured-logging.md
 ---
 
 ## TL;DR
@@ -32,7 +34,7 @@ src/app/
 │   ├── handlers/
 │   │   └── exception_handlers.py
 │   ├── middleware/
-│   │   └── correlation_id.py
+│   │   └── request_logging.py
 │   └── routes/
 │       ├── health.py
 │       └── predict.py        # POST /predict → OnlinePrediction
@@ -166,7 +168,7 @@ Jerarquía en `core/exceptions/`:
 
 ## Middleware
 
-Uno hoy: **correlation_id** ([api/middleware/correlation_id.py](backend/analytics-service/src/app/api/middleware/correlation_id.py)). Genera un UUID por request y lo propaga en logs + response header para trazabilidad. Aplicado vía `add_correlation_id(app)` en `main.py`.
+Uno propio: **request_logging** ([api/middleware/request_logging.py](backend/analytics-service/src/app/api/middleware/request_logging.py)), registrado con `add_request_logging(app)` en `main.py`. Asigna el `request_id`, escribe una línea JSON por request y responde el 500 de las excepciones no previstas. Es común a los 4 servicios: ver [[backend-logging]].
 
 ## Workers
 
@@ -188,6 +190,7 @@ Ver [[analytics-service-kafka-consumer]] para el detalle.
 
 ## Claims
 
+- El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/analytics-service/src/app/api/middleware/request_logging.py)).
 - `api/deps/` tiene tres archivos: `auth.py` (JWT), `db.py` (session), `prediction.py` (model + UoW + UC); `__init__.py` vacío.
 - En el path HTTP, `ModelClient` y `AVMModelAdapter` se instancian con `@lru_cache(maxsize=1)` en `api/deps/prediction.py` — singleton por proceso uvicorn ([deps/prediction.py](backend/analytics-service/src/app/api/deps/prediction.py)).
 - En el worker, `ModelClient` y `AVMModelAdapter` se instancian directamente en `ListingWorkerRunner.__init__` — singleton por proceso worker, independiente del anterior ([runner.py](backend/analytics-service/src/app/workers/listing_created/runner.py)).

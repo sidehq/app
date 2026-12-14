@@ -1,18 +1,20 @@
 ---
 title: Kafka consumer — listing-created (analytics-service)
 status: stable
-last-verified: 2026-12-01
+last-verified: 2026-12-14
 owners: [analytics-service]
 related:
   - "[[analytics-service]]"
   - "[[analytics-service-architecture]]"
   - "[[analytics-service-prediction]]"
+  - "[[backend-logging]]"
 sources:
   - ../../../sources/analytics-service/2026-05-20-kafka-consumer-design.md
   - ../../../sources/analytics-service/2026-05-22-listing-consumer-worker-design.md
   - ../../../sources/analytics-service/2026-05-23-worker-runner-kafka-idempotency.md
   - ../../../sources/analytics-service/2026-05-25-worker-wiring-fixes.md
   - ../../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
+  - ../../../sources/_shared/2026-12-14-backend-structured-logging.md
 ---
 
 ## TL;DR
@@ -147,7 +149,7 @@ Los mensajes fallidos del UC se re-encolan al mismo `KAFKA_TOPIC` (listing-creat
 `ModelClient` carga el modelo en `ListingWorkerRunner.__init__` — un cron que reinicia el proceso cada ciclo recargaría el modelo (caro). El proceso long-running mantiene el modelo en memoria entre ciclos.
 
 ### Logs del runner
-`setup_logging()` se llama solo en el guard `if __name__ == "__main__"` — no configura el logging global cuando se importa como módulo. Eventos de ciclo de vida: `worker_init_start`, `worker_init_done`, `worker_run_start`, `worker_batch_cycle_start`, `worker_batch_cycle_done`, `worker_fatal_error` (con `exc_info`).
+`setup_logging(service="analytics-worker")` se llama solo en el guard `if __name__ == "__main__"` — no configura el logging global cuando se importa como módulo. Eventos de ciclo de vida: `worker_init_start`, `worker_init_done`, `worker_run_start`, `worker_batch_cycle_start`, `worker_batch_cycle_done` y `worker_fatal_error`, este último en `CRITICAL` con traceback. Formato en [[backend-logging]].
 
 ### Idempotencia — sin constraint único para MVP
 Múltiples predicciones por `property_id` son datos válidos de negocio (evolución del precio estimado). `on_conflict_do_nothing()` en `batch_add` actúa como red de seguridad para redeliveries manuales. Kafka at-least-once duplicados son raros a escala MVP. Decisión revisable cuando haya DWH con SCD2.
@@ -187,4 +189,5 @@ Múltiples predicciones por `property_id` son datos válidos de negocio (evoluci
 - Context manager implementado: `__exit__` llama `self.consumer.close()` ([consumer.py](backend/analytics-service/src/app/workers/listing_created/consumer.py)).
 - `ListingWorkerRunner.__init__` crea `ModelClient` y `AVMModelAdapter` como singletons; `Session(engine)` se abre dentro de `run()` para que viva todo el ciclo ([runner.py](backend/analytics-service/src/app/workers/listing_created/runner.py)).
 - El loop duerme `asyncio.sleep(900)` entre ciclos — batch cada 15 minutos.
-- `setup_logging()` se invoca solo en el guard `__main__` del runner — no afecta imports del módulo ([runner.py](backend/analytics-service/src/app/workers/listing_created/runner.py)).
+- `setup_logging(service="analytics-worker")` se invoca solo en el guard `__main__` del runner — no afecta imports del módulo ([runner.py](backend/analytics-service/src/app/workers/listing_created/runner.py)).
+- `worker_fatal_error` se loguea en `CRITICAL` ([runner.py:40](backend/analytics-service/src/app/workers/listing_created/runner.py#L40)).

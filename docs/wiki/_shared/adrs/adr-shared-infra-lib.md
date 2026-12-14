@@ -1,7 +1,7 @@
 ---
 title: ADR-0006 — Librería interna compartida para clientes de infra (Redis/MinIO)
 status: stable
-last-verified: 2026-07-15
+last-verified: 2026-12-14
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -10,7 +10,8 @@ related:
   - "[[catalog-service-architecture]]"
   - "[[properties-service-architecture]]"
   - "[[users-service-architecture]]"
-sources: []
+  - "[[backend-logging]]"
+sources: [../../../sources/_shared/2026-12-14-backend-structured-logging.md]
 decision-date: 2026-06-12
 decision-status: accepted
 ---
@@ -60,6 +61,8 @@ Reglas que sostienen la decisión:
 - **Negativo / coste principal**: los **Dockerfiles** deben ajustarse — hoy cada servicio construye con su carpeta como build context; una dependencia por path obliga a subir el contexto a `backend/` (o configurar uv workspace en el build). Es el ~80 % del esfuerzo del refactor; el código de la lib es trivial.
 - **Negativo**: un cambio breaking en la lib obliga a actualizar N servicios en lockstep (aceptable con un solo dev y commits atómicos; re-evaluar si el equipo crece).
 - **A futuro**: candidatos de segunda ola — auth dep (JWT/cookie), logging estructurado JSON ([[open-items]] § Observabilidad), correlation_id middleware.
+
+**Update 2026-12-14:** el logging estructurado se hizo antes que `_lib`, así que `core/logging/` y `api/middleware/request_logging.py` están copiados byte a byte en los 4 servicios ([[backend-logging]]). SonarCloud los excluye de la detección de duplicados (`.sonarcloud.properties`). Pasan a `_lib` cuando exista.
 
 ## Claims
 

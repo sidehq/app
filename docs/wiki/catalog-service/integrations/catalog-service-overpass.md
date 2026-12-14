@@ -1,7 +1,7 @@
 ---
 title: Integración Overpass (catalog-service)
 status: stable
-last-verified: 2026-06-23
+last-verified: 2026-12-14
 owners: [catalog-service]
 related:
   - "[[catalog-service-poi-lifecycle]]"
@@ -9,7 +9,8 @@ related:
   - "[[avm-training]]"
   - "[[adr-poi-cache-aside]]"
   - "[[adr-isochrone-ors-h3]]"
-sources: [../../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../../sources/catalog-service/2026-06-11-ors-setup-poi-unification.md, ../../../sources/catalog-service/2026-06-23-overpass-406-and-h3-chicken-egg-fix.md]
+  - "[[backend-logging]]"
+sources: [../../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../../sources/catalog-service/2026-06-11-ors-setup-poi-unification.md, ../../../sources/catalog-service/2026-06-23-overpass-406-and-h3-chicken-egg-fix.md, ../../../sources/_shared/2026-12-14-backend-structured-logging.md]
 ---
 
 ## TL;DR
@@ -109,7 +110,7 @@ Todas las excepciones mapean al mismo error de dominio (`GeoResolutionUnavailabl
 | `overpass.errors.UnknownOverpassError` | Cualquier otro status code, incluye el 406 antes del fix de User-Agent | `overpass_unknown_error` |
 | `Exception` (catch-all) | Lo no anticipado | `overpass_unexpected_error` |
 
-**Nota sobre el logging**: `setup_logging()` ([core/logging/logger.py](backend/catalog-service/src/app/core/logging/logger.py)) usa un formato fijo con solo `%(message)s` — cualquier `extra={...}` pasado a `logger.error`/`warning` se **descarta siempre**, en todo el servicio (no solo aquí). Por eso estos logs interpolan el motivo directo en el string del mensaje en vez de pasarlo por `extra`.
+**Nota sobre el logging**: estos logs interpolan el motivo en el mensaje porque, hasta el 2026-12-14, el logger de catalog descartaba los `extra={...}`. Desde entonces los `extra=` salen en el JSON ([[backend-logging]]).
 
 El catch-all sigue ahí para lo verdaderamente inesperado. Aceptable porque el llamador es un background task que no propaga al user.
 

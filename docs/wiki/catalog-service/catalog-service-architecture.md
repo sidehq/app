@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna de catalog-service
 status: stable
-last-verified: 2026-10-14
+last-verified: 2026-12-14
 owners: [catalog-service]
 related:
   - "[[architecture]]"
@@ -11,7 +11,8 @@ related:
   - "[[adr-poi-cache-aside]]"
   - "[[adr-isochrone-ors-h3]]"
   - "[[adr-geospatial-feature-engineering]]"
-sources: [../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../sources/catalog-service/2026-10-04-admin-neighborhoods-read-endpoints.md, ../../sources/frontend/2026-10-04-admin-neighborhoods-tab.md, ../../sources/catalog-service/2026-10-14-admin-pagination-standard.md]
+  - "[[backend-logging]]"
+sources: [../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../sources/catalog-service/2026-10-04-admin-neighborhoods-read-endpoints.md, ../../sources/frontend/2026-10-04-admin-neighborhoods-tab.md, ../../sources/catalog-service/2026-10-14-admin-pagination-standard.md, ../../sources/_shared/2026-12-14-backend-structured-logging.md]
 ---
 
 ## TL;DR
@@ -33,7 +34,7 @@ src/app/
 │   ├── handlers/
 │   │   └── exception_handlers.py
 │   ├── middleware/
-│   │   └── correlation_id.py
+│   │   └── request_logging.py
 │   └── routes/
 │       ├── health.py
 │       ├── countries.py
@@ -208,10 +209,11 @@ Familias en `core/exceptions/`:
 ## Middleware
 
 - **CORSMiddleware** con `allow_origins=["*"]` — más permisivo que analytics, anticipando que el frontend Vue llama directo.
-- **correlation_id** — mismo patrón que analytics.
+- **request_logging** — `request_id`, una línea JSON por request y el 500 de las excepciones no previstas. Ver [[backend-logging]].
 
 ## Claims
 
+- El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/catalog-service/src/app/api/middleware/request_logging.py)).
 - El layout sigue el hex pattern del backend con 3 dominios paralelos: `catalog_admin`, `geo_catalog`, `geo_resolution` ([services/](backend/catalog-service/src/app/services)).
 - `services/shared/` aloja el `CachePort` y `RedisCacheAdapter` reutilizados por los 3 dominios ([shared/adapters/redis_cache_adapter.py](backend/catalog-service/src/app/services/shared/adapters/redis_cache_adapter.py)).
 - Auth lee el JWT desde la **cookie** `access_token`, no del header `Authorization` ([auth.py:45](backend/catalog-service/src/app/api/deps/auth.py#L45)).
