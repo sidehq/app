@@ -59,6 +59,8 @@ async def get_current_principal(request: Request) -> Principal:
         raise IdentityProviderUnavailableError(detail=str(e), cause=e)
     except PyJWKClientError as e:
         raise InvalidTokenException(cause=e)
+    except InvalidTokenError as e:  # a malformed token fails while reading its `kid`
+        raise InvalidTokenException(detail="Malformed token", cause=e)
 
     try:
         claims = await run_in_threadpool(

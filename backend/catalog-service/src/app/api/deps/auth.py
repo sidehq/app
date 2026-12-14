@@ -55,6 +55,8 @@ async def get_current_principal(request: Request) -> Principal:
         raise UnauthorizedError(detail="Could not reach JWKS endpoint", cause=exc)
     except PyJWKClientError as exc:
         raise UnauthorizedError(cause=exc)
+    except InvalidTokenError as exc:  # a malformed token fails while reading its `kid`
+        raise UnauthorizedError(detail="Malformed token", cause=exc)
 
     try:
         claims = await run_in_threadpool(
