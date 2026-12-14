@@ -43,6 +43,10 @@ class OnlinePrediction:
             logger.error("prediction_persistence_failed", exc_info=exc)
             raise PredictionPersistenceError(cause=exc) from exc
 
+        logger.info(
+            "prediction_served",
+            extra={"prediction_id": str(db_record.id), "model_version": db_record.model_version},
+        )
         return PredictionResponse(
             id=db_record.id,
             predicted_price=db_record.predicted_price,

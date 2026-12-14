@@ -17,6 +17,7 @@ from app.api.deps.user_use_cases import (
     get_user_interests_uc,
     resolve_accounts_bulk_uc,
 )
+from app.core.logging.logger import get_logger
 from app.schemas.common import Principal
 from app.services.auth.schemas.tokens import RefreshToken
 from app.services.auth.use_cases.logout import LogoutUseCase
@@ -41,6 +42,9 @@ from app.services.user.use_cases.account.request_account_reactivation import (
 from app.services.user.use_cases.account.resolve_accounts_bulk import (
     ResolveAccountsBulkUseCase,
 )
+
+logger = get_logger(__name__)
+
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -108,7 +112,7 @@ async def deactivate_user_account(
             refresh_token=refresh.refresh_token if refresh else None
         )
     except Exception:
-        pass
+        logger.warning("deactivation_logout_failed", extra={"account_id": str(principal.sub)}, exc_info=True)
 
 
 # -------------------------------------------------------------------------

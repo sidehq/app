@@ -4,12 +4,15 @@ from app.core.config.settings import settings
 from app.core.exceptions.storage import StorageMisconfiguredError
 from app.core.files.policies import PROPERTIES_BULK_UPLOAD_POLICY
 from app.core.files.validators import validate_file_extension
+from app.core.logging.logger import get_logger
 from app.schemas.principal import Principal
 from app.services.admin.schemas.admin_schemas import (
     BulkUploadUrlRequest,
     BulkUploadUrlResponse,
 )
 from app.services.shared.ports.storage import StoragePort
+
+logger = get_logger(__name__)
 
 
 class RequestBulkUploadUrlUseCase:
@@ -43,6 +46,7 @@ class RequestBulkUploadUrlUseCase:
             ttl = settings.PRESIGNED_URL_TTL_SECONDS,
         )
 
+        logger.info("bulk_upload_url_issued", extra={"storage_key": key})
         return BulkUploadUrlResponse(
             storage_key = key,
             upload_url = upload_url,

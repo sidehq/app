@@ -8,6 +8,7 @@ from app.core.exceptions.catalog_admin import (
     NeighborhoodAdminNotFoundError,
     NeighborhoodInvalidGeometryError,
 )
+from app.core.logging.logger import get_logger
 from app.services.catalog_admin.helpers.db_error_translator import translate_db_error
 from app.services.catalog_admin.ports.unit_of_work import CatalogAdminUnitOfWork
 from app.services.catalog_admin.schemas.neighborhood import NeighborhoodAdminResponse
@@ -21,6 +22,8 @@ from app.services.shared.helpers.geometry import (
     h3_cells_for_geojson,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class EnrichNeighborhoodGeometryUseCase:
@@ -57,6 +60,8 @@ class EnrichNeighborhoodGeometryUseCase:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
 
+        logger.info("neighborhood_geometry_enriched", extra={"neighborhood_id": str(db_model.id)})
+
         cache_dict = db_model.model_dump(mode="json", exclude={"geom"})
         cache_dict["geom_geojson"] = geom_to_geojson(db_model.geom)
 
@@ -70,6 +75,6 @@ class EnrichNeighborhoodGeometryUseCase:
                 key=cache_key_neighborhoods(locality_id=cache_dict["locality_id"]),
             )
         except Exception:
-            pass
+            logger.warning("catalog_cache_refresh_failed", extra={"neighborhood_id": str(db_model.id)}, exc_info=True)
 
         return NeighborhoodAdminResponse.model_validate(db_model)

@@ -3,12 +3,15 @@ from functools import partial
 
 from fastapi.concurrency import run_in_threadpool
 
+from app.core.logging.logger import get_logger
 from app.models.account import OnboardingStep
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_invalidation import invalidate_current_user_cache
 from app.services.user.helpers.current_profile_reader import CurrentProfileReader
 from app.services.user.ports.unit_of_work import UserUnitOfWork
 from app.services.user.schemas.onboarding import OnboardingIntent
+
+logger = get_logger(__name__)
 
 
 class CompleteOnboardingIntentUseCase:
@@ -54,4 +57,8 @@ class CompleteOnboardingIntentUseCase:
             await self.uow.rollback()
             raise
 
+        logger.info(
+            "onboarding_step_saved",
+            extra={"account_id": str(account_id), "step": "intent", "next_step": account.onboarding_step},
+        )
         await invalidate_current_user_cache(self.cache, account_id)

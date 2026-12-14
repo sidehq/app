@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime, timezone
 
 from app.core.exceptions.listing import DeletePropertyError
+from app.core.logging.logger import get_logger
 from app.models.listing import ListingStatus
 from app.schemas.principal import Principal
 from app.services.listing.helpers.property_guard import get_owned_property
@@ -14,6 +15,8 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class DeletePropertyUseCase:
@@ -33,6 +36,8 @@ class DeletePropertyUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise DeletePropertyError(cause=exc, context={"property_id": str(property_id)}) from exc
+
+        logger.info("property_deleted", extra={"property_id": str(property_id)})
 
         # Los ads del feed también: una property promocionada que se borra seguiría
         # sirviéndose como aviso pago hasta que expire el TTL de esa entrada.

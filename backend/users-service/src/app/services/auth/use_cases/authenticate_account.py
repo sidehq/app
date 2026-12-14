@@ -1,4 +1,5 @@
 from app.core.logging.logger import get_logger
+from app.core.logging.utils import email_hash
 from app.services.auth.ports.authentication_provider import AuthenticationProvider
 from app.services.auth.schemas.login import AccountLogin
 from app.services.auth.schemas.tokens import AuthTokens
@@ -14,7 +15,9 @@ class AuthenticateAccountUseCase:
 
     async def login(self, *, req: AccountLogin) -> AuthTokens:
         await self.account_guard.ensure_active_by_email(email = req.email)
-        return await self.auth_provider.login(email=req.email, password=req.password)
+        tokens = await self.auth_provider.login(email=req.email, password=req.password)
+        logger.info("auth_login_success", extra={"email_hash": email_hash(req.email)})
+        return tokens
 
     async def refresh_token(self, *, refresh_token: str) -> AuthTokens:
         return await self.auth_provider.refresh_token(refresh_token=refresh_token)

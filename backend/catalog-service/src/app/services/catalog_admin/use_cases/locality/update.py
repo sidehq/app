@@ -6,6 +6,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
 from app.core.exceptions.catalog_admin import LocalityAdminNotFoundError
+from app.core.logging.logger import get_logger
 from app.services.catalog_admin.helpers.db_error_translator import translate_db_error
 from app.services.catalog_admin.ports.unit_of_work import CatalogAdminUnitOfWork
 from app.services.catalog_admin.schemas.locality import (
@@ -18,6 +19,8 @@ from app.services.shared.helpers.cache_keys import (
     cache_key_locality,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class UpdateLocalityUseCase:
@@ -48,6 +51,8 @@ class UpdateLocalityUseCase:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
 
+        logger.info("locality_updated", extra={"locality_id": str(db_model.id)})
+
         try:
             await self.cache_client.set_json(
                 key=cache_key_locality(locality_id=db_model.id),
@@ -61,6 +66,6 @@ class UpdateLocalityUseCase:
                 key=cache_key_localities_by_admin_division(admin_division_id=db_model.admin_division_id),
             )
         except Exception:
-            pass
+            logger.warning("catalog_cache_refresh_failed", extra={"locality_id": str(db_model.id)}, exc_info=True)
 
         return LocalityAdminResponse.model_validate(db_model)

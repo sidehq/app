@@ -9,6 +9,7 @@ from app.core.exceptions.listing import (
     PropertyNotFoundError,
     PropertyNotReadyForPromotionError,
 )
+from app.core.logging.logger import get_logger
 from app.models.listing import ListingStatus
 from app.models.promotion import PromotedListing
 from app.schemas.principal import Principal
@@ -21,6 +22,8 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class CreatePromotionUseCase:
@@ -64,6 +67,15 @@ class CreatePromotionUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise PromotionError(cause=exc, context={"property_id": str(property_id)}) from exc
+
+        logger.info(
+            "promotion_created",
+            extra={
+                "property_id": str(property_id),
+                "promoted_days": promotion_request.promoted_days,
+                "priority": promotion_request.priority,
+            },
+        )
 
         try:
             await self.cache.delete(key=[

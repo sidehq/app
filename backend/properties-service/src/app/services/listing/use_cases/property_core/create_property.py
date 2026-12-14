@@ -6,6 +6,7 @@ from geoalchemy2.shape import from_shape
 from shapely.geometry import Point
 
 from app.core.exceptions.listing import InconsistentLocationError
+from app.core.logging.logger import get_logger
 from app.models.listing import (
     ListingStatus,
     Property,
@@ -18,6 +19,8 @@ from app.services.listing.ports.unit_of_work import ListingUnitOfWork
 from app.services.listing.schemas.listing_schemas import CreatePropertyRequest
 from app.services.shared.helpers.geometry import compute_h3
 from app.services.shared.ports.catalog_gateway import CatalogGateway
+
+logger = get_logger(__name__)
 
 
 class CreatePropertyUseCase:
@@ -50,6 +53,8 @@ class CreatePropertyUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
+
+        logger.info("property_created", extra={"property_id": str(prop.id), "neighborhood_id": str(loc.neighborhood_id)})
 
         return prop.id
 

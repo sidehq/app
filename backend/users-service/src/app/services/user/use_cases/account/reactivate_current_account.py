@@ -2,11 +2,15 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.exceptions.auth import TokenInvalidOrExpiredError
+from app.core.logging.logger import get_logger
 from app.models.account import AccountActionActor
 from app.services.shared.helpers.security import hash_token
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_keys import reactivation_cache_key
 from app.services.user.ports.unit_of_work import UserUnitOfWork
+
+logger = get_logger(__name__)
+
 
 TOKEN_INVALID_OR_EXPIRED_MSG = "Token is invalid or expired"
 
@@ -35,6 +39,7 @@ class ConfirmReactivationUseCase:
             raise TokenInvalidOrExpiredError(detail=TOKEN_INVALID_OR_EXPIRED_MSG)
 
         if account.is_active:
+            logger.info("account_reactivation_skipped_already_active", extra={"account_id": str(account_id)})
             return
 
         self._reactivate(account)
@@ -44,6 +49,8 @@ class ConfirmReactivationUseCase:
         except Exception:
             await self.uow.rollback()
             raise
+
+        logger.info("account_reactivated", extra={"account_id": str(account_id)})
 
     async def _consume_token(self, *, token: str) -> dict | list:
         token_hash = hash_token(token)
