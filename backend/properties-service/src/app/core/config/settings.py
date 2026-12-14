@@ -55,6 +55,13 @@ class Settings(BaseSettings):
     MAX_IMAGES_PER_PROPERTY: int = 20
     STORAGE_CHUNK_SIZE_BYTES: int = 10_000_000  # 10 MB, usado por chunk_file
 
+    # Comma-separated; unset keeps the local dev origins.
+    CORS_ORIGINS: str = "http://localhost:8080,http://127.0.0.1:8080"
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
     class Config:
         env_file = ".env"
 
