@@ -33,7 +33,7 @@ def retry_keycloak_deletions(session: Session):
         .limit(BATCH_SIZE)
     ).all()
 
-    logger.info("start_compensation_task", extra={"extra": {"count": len(tasks)}})
+    logger.info("start_compensation_task", extra={"count": len(tasks)})
 
     if len(tasks) == 0:
         logger.info("no_compensation_task_to_run")
@@ -50,7 +50,7 @@ def retry_keycloak_deletions(session: Session):
 
             logger.info(
                 "kc_user_deleted_successfully",
-                extra={"extra": {"task_id": str(task.id), "kc_user": str(task.kc_user_id)}},
+                extra={"task_id": str(task.id), "kc_user": str(task.kc_user_id)},
             )
 
         except Exception as e:
@@ -67,13 +67,13 @@ def retry_keycloak_deletions(session: Session):
             logger.warning(
                 "kc_user_deleted_fail",
                 exc_info=True,
-                extra={"extra": {
+                extra={
                     "task_id": str(task.id),
                     "kc_user": str(task.kc_user_id),
                     "attempts": task.attempts,
                     "next_retry_at": task.next_retry_at.isoformat(),
                     "error_type": type(e).__name__,
-                }},
+                },
             )
         
         try:
@@ -83,5 +83,5 @@ def retry_keycloak_deletions(session: Session):
             session.rollback()
             logger.error(
                 "Failed to update task",
-                extra={"extra": {"task_id": str(task.id), "db_err": db_err}},
+                extra={"task_id": str(task.id), "db_err": db_err},
             )

@@ -3,6 +3,7 @@ import uuid
 
 import httpx
 
+from app.integrations.request_headers import request_id_headers
 from app.integrations.users.error_mapper import map_response_error
 from app.integrations.users.exceptions import UsersClientError
 
@@ -19,7 +20,7 @@ class UsersClient:
         Unknown or inactive emails are simply absent from the response."""
         url = f"{self.base_url}/v1/users/resolve"
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
+            async with httpx.AsyncClient(timeout=self.timeout, headers=request_id_headers()) as client:
                 response = await client.post(url, json=emails)
 
             map_response_error(response)

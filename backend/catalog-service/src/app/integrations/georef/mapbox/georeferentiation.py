@@ -39,7 +39,7 @@ class GeoreferentiationClient:
         except (ConnectionError, Timeout) as exc:
             logger.error(
                 "mapbox_unreachable",
-                extra={"extra": {"address": address, "reason": exc.__class__.__name__}},
+                extra={"address": address, "reason": exc.__class__.__name__},
             )
             raise GeoResolutionUnavailableError(
                 cause=exc,
@@ -48,7 +48,7 @@ class GeoreferentiationClient:
         except HTTPError as exc:
             logger.error(
                 "mapbox_http_error",
-                extra={"extra": {"address": address, "status": exc.response.status_code}},
+                extra={"address": address, "status": exc.response.status_code},
             )
             raise GeoResolutionUnavailableError(
                 cause=exc,
