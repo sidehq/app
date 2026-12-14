@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna de properties-service
 status: draft
-last-verified: 2026-07-15
+last-verified: 2026-12-14
 owners: [properties-service]
 related:
   - "[[architecture]]"
@@ -10,9 +10,11 @@ related:
   - "[[properties-service-search]]"
   - "[[properties-service-admin]]"
   - "[[properties-service-catalog]]"
+  - "[[backend-logging]]"
 sources:
   - ../../sources/properties-service/2026-05-28-foundational-exploration.md
   - ../../sources/properties-service/2026-07-15-property-images-status-leak-fix.md
+  - ../../sources/_shared/2026-12-14-backend-structured-logging.md
 ---
 
 ## TL;DR
@@ -31,7 +33,7 @@ src/app/
 │   │   ├── search.py          # DI + parsers de query (cursor/filters/prefs)
 │   │   └── admin.py           # DI del dominio admin
 │   ├── handlers/exception_handlers.py
-│   ├── middleware/correlation_id.py
+│   ├── middleware/request_logging.py
 │   └── routes/
 │       ├── health.py
 │       ├── properties.py      # dominio listing
@@ -120,6 +122,7 @@ Jerarquía en `core/exceptions/`: `base.py` (BaseError con `code`/`http_status`/
 
 ## Claims
 
+- El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/properties-service/src/app/api/middleware/request_logging.py)).
 - El servicio define 5 tablas en `models/property.py`: `properties`, `property_locations`, `property_images`, `property_image_upload_batches`, `promoted_listings` ([models/property.py:105-318](backend/properties-service/src/app/models/property.py#L105-L318)).
 - `property_locations.location` es un PostGIS `POINT` SRID 4326 con índice GiST ([models/property.py:199-217](backend/properties-service/src/app/models/property.py#L199-L217)).
 - `property_images` tiene un índice único parcial que permite una sola cover activa por property ([models/property.py:227-233](backend/properties-service/src/app/models/property.py#L227-L233)).
