@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-13
+last-verified: 2026-12-14
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -28,6 +28,7 @@ sources:
   - ../../sources/_shared/2026-12-08-edge-tls-and-cookie-secure.md
   - ../../sources/_shared/2026-12-13-cluster-monitoring-and-node-pools.md
   - ../../sources/_shared/2026-12-13-backend-dockerfiles-nonroot.md
+  - ../../sources/_shared/2026-12-14-cors-and-cookie-from-env.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -198,6 +199,7 @@ Escrito el 2026-12-03 en la rama `feat/argo` de `infra`, apilada sobre infra#4.
   - las dos tienen `prune`, `selfHeal`, `PruneLast=true`, retry (5 intentos, de 10 s a 3 min) y `preserveResourcesOnDeletion`.
 - **Overlays:**
   - `config.env` solo tiene las claves no secretas que lee el código, con los hosts del cluster (`ors.ors:8082`, `catalog.catalog-ms:8000`, `users.users-ms:8000`). Los dominios y R2 quedan en `override-me`;
+  - los 4 llevan `CORS_ORIGINS=https://app.<dominio>` y users además `COOKIE_SECURE=true` (2026-12-14). Sin ellas los servicios usan los valores de local;
   - `image/kustomization.yaml` (Component) apunta a `ghcr.io/sidehq/<ms>-service:override-me` hasta que el CI escriba el digest. El ApplicationSet usa `services/*`, así que `image/` no genera una app;
   - `httproute.yaml` (2026-12-08) publica el servicio en `api.<dominio>/<ms>`. Hace `PathPrefix /<ms>` con `URLRewrite` `ReplacePrefixMatch: /` hacia `<ms>:8000`, así que `/users/v1/health` llega como `/v1/health`. No lleva `hostnames`: el hostname vive en el tunnel;
   - `external-secret.yaml` trae la KSA `eso-<ms>`, el SecretStore y `service-secrets`, todo en la wave -1. La KSA tiene que ir en esa misma wave: el SecretStore la usa para autenticarse.
