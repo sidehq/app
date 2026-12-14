@@ -73,6 +73,13 @@ def test_keeps_the_request_id_it_receives(client):
     assert response.headers["X-Request-ID"] == "upstream-id"
 
 
+@pytest.mark.parametrize("received", ["has spaces", "x" * 129, "a/b"])
+def test_replaces_a_malformed_request_id(client, received):
+    response = client.get("/v1/items/1", headers={"X-Request-ID": received})
+
+    uuid.UUID(response.headers["X-Request-ID"])
+
+
 def test_every_line_of_the_request_shares_its_request_id(client, logs):
     client.get("/v1/items/42", headers={"X-Request-ID": "req-42"})
 
