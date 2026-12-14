@@ -7,12 +7,16 @@ from app.core.exceptions.user import (
     OnboardingCityInterestNotFoundError,
     PropertyTypeNotAllowedError,
 )
+from app.core.logging.logger import get_logger
 from app.models.account import OnboardingStep
 from app.models.interests import PropertyType, UserPropertyTypeInterest
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_invalidation import invalidate_current_user_cache
 from app.services.user.helpers.current_profile_reader import CurrentProfileReader
 from app.services.user.ports.unit_of_work import UserUnitOfWork
+
+logger = get_logger(__name__)
+
 
 _ALLOWED_PROPERTY_TYPES = {pt.value for pt in PropertyType}
 
@@ -89,4 +93,8 @@ class CompletePropertyTypeInterestUseCase:
             await self.uow.rollback()
             raise
 
+        logger.info(
+            "onboarding_step_saved",
+            extra={"account_id": str(account_id), "step": "property_type", "next_step": account.onboarding_step},
+        )
         await invalidate_current_user_cache(self.cache, account_id)

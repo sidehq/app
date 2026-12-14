@@ -10,9 +10,13 @@ from app.core.exceptions.listing import (
     BulkJobNotFoundError,
     RetryOfRetryNotAllowedError,
 )
+from app.core.logging.logger import get_logger
 from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
 from app.services.admin.schemas.admin_schemas import BulkJobCreate
+
+logger = get_logger(__name__)
+
 
 _RETRY_WINDOW = timedelta(days=60)
 
@@ -59,5 +63,10 @@ class BulkCreatePropertiesUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise BulkJobCreationError(cause=exc, context={"batch_id": str(batch_id)}) from exc
+
+        logger.info(
+            "bulk_job_created",
+            extra={"job_id": str(batch_id), "retry_of_job_id": str(retry_job_id) if retry_job_id else None},
+        )
 
         return batch_id

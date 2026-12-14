@@ -3,6 +3,7 @@ from functools import partial
 
 from fastapi.concurrency import run_in_threadpool
 
+from app.core.logging.logger import get_logger
 from app.models.image import ImageStatus
 from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
@@ -16,6 +17,8 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class DeletePropertyImagesUseCase:
@@ -56,6 +59,8 @@ class DeletePropertyImagesUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
+
+        logger.info("property_images_deleted", extra={"property_id": str(property_id), "count": len(images)})
 
         try:
             await self.cache_client.delete(key=[

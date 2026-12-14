@@ -4,6 +4,7 @@ from functools import partial
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
+from app.core.logging.logger import get_logger
 from app.models.location import Locality
 from app.services.catalog_admin.helpers.db_error_translator import translate_db_error
 from app.services.catalog_admin.ports.unit_of_work import CatalogAdminUnitOfWork
@@ -17,6 +18,8 @@ from app.services.shared.helpers.cache_keys import (
     cache_key_locality,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 def _normalize(name: str) -> str:
@@ -44,6 +47,8 @@ class CreateLocalityUseCase:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
 
+        logger.info("locality_created", extra={"locality_id": str(locality.id)})
+
         try:
             await self.cache_client.set_json(
                 key=cache_key_locality(locality_id=locality.id),
@@ -53,6 +58,6 @@ class CreateLocalityUseCase:
             await self.cache_client.delete(key=cache_key_localities(country_id=request.country_id))
             await self.cache_client.delete(key=cache_key_localities_by_admin_division(admin_division_id=request.admin_division_id))
         except Exception:
-            pass
+            logger.warning("catalog_cache_refresh_failed", extra={"locality_id": str(locality.id)}, exc_info=True)
 
         return LocalityAdminResponse.model_validate(locality)

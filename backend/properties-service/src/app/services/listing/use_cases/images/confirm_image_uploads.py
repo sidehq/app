@@ -12,6 +12,7 @@ from app.core.exceptions.listing import (
     BatchNotFoundError,
 )
 from app.core.exceptions.storage import StorageMisconfiguredError
+from app.core.logging.logger import get_logger
 from app.models.image import BatchStatus, PropertyImage
 from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
@@ -25,6 +26,8 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class ConfirmImageUploadsUseCase:
@@ -108,6 +111,11 @@ class ConfirmImageUploadsUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
+
+        logger.info(
+            "property_images_confirmed",
+            extra={"property_id": str(property_id), "batch_id": str(batch_id), "count": len(new_images)},
+        )
 
         try:
             await self.cache.delete(key=[

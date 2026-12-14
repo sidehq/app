@@ -3,6 +3,7 @@ from functools import partial
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
+from app.core.logging.logger import get_logger
 from app.models.location import Country
 from app.services.catalog_admin.helpers.db_error_translator import translate_db_error
 from app.services.catalog_admin.ports.unit_of_work import CatalogAdminUnitOfWork
@@ -15,6 +16,8 @@ from app.services.shared.helpers.cache_keys import (
     cache_key_country,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class CreateCountryUseCase:
@@ -39,6 +42,8 @@ class CreateCountryUseCase:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
 
+        logger.info("country_created", extra={"country_id": str(country.id)})
+
         try:
             await self.cache_client.set_json(
                 key=cache_key_country(country_id=country.id),
@@ -47,6 +52,6 @@ class CreateCountryUseCase:
             )
             await self.cache_client.delete(key=cache_key_countries())
         except Exception:
-            pass
+            logger.warning("catalog_cache_refresh_failed", extra={"country_id": str(country.id)}, exc_info=True)
 
         return CountryResponse.model_validate(country)

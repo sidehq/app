@@ -8,6 +8,7 @@ from app.core.exceptions.listing import (
     PropertyNotFoundError,
     SetVisibilityError,
 )
+from app.core.logging.logger import get_logger
 from app.models.listing import ListingStatus
 from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
@@ -21,6 +22,8 @@ from app.services.shared.helpers.cache_keys import (
 )
 from app.services.shared.helpers.status_transitions import LISTING_STATUS_TRANSITIONS
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class SetPropertyStatusUseCase:
@@ -57,6 +60,8 @@ class SetPropertyStatusUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise SetVisibilityError(cause=exc, context={"property_id": str(property_id)}) from exc
+
+        logger.info("property_status_moderated", extra={"property_id": str(property_id), "status": target_status})
 
         # Los ads del feed van con el resto: sacar de `active` una property
         # promocionada la deja sirviéndose como aviso pago hasta que expire el

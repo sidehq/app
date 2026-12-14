@@ -1,5 +1,6 @@
 import uuid
 
+from app.core.logging.logger import get_logger
 from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
 from app.services.listing.helpers.property_guard import get_owned_property
@@ -11,6 +12,8 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class UpdatePropertyUseCase:
@@ -45,6 +48,8 @@ class UpdatePropertyUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
+
+        logger.info("property_updated", extra={"property_id": str(db_model.id), "fields": sorted(data)})
 
         try:
             await self.cache_client.delete(key=[

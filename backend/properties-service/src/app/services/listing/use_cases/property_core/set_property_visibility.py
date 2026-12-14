@@ -1,6 +1,7 @@
 import uuid
 
 from app.core.exceptions.listing import InvalidStatusTransitionError, SetVisibilityError
+from app.core.logging.logger import get_logger
 from app.schemas.principal import Principal
 from app.services.listing.helpers.property_guard import get_owned_property
 from app.services.listing.ports.unit_of_work import ListingUnitOfWork
@@ -11,6 +12,8 @@ from app.services.shared.helpers.cache_keys import (
 )
 from app.services.shared.helpers.status_transitions import OWNER_VISIBILITY_TRANSITIONS
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class SetPropertyVisibilityUseCase:
@@ -35,6 +38,8 @@ class SetPropertyVisibilityUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise SetVisibilityError(cause=exc, context={"property_id": str(property_id)}) from exc
+
+        logger.info("property_visibility_changed", extra={"property_id": str(property_id), "status": prop.status})
 
         try:
             await self.cache.delete(key=[
