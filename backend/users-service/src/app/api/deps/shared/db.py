@@ -5,7 +5,11 @@ from sqlmodel import Session, create_engine
 
 database_URL = os.getenv('DATABASE_URL')
 
-engine = create_engine(database_URL, connect_args={"options": "-c timezone=utc"})
+engine = create_engine(
+    database_URL,
+    connect_args={"options": "-c timezone=utc"},
+    pool_pre_ping=True,  # Neon suspends idle compute and drops the pool's connections
+)
 
 def get_session() -> Generator[Session,None,None]:
     with Session(engine) as session:
