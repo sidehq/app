@@ -50,7 +50,7 @@ El middleware escribe `request_completed` con `method`, `route` (el template, p.
 
 - **Nivel por status:** `INFO` debajo de 400, `WARNING` en 4xx, `ERROR` en 5xx.
 - **`/v1/health` no se loguea:** las probes del kubelet taparían el tráfico real.
-- **`request_id`:** se respeta el `X-Request-ID` entrante si cumple `[A-Za-z0-9._-]{1,128}`; si no, se genera un UUID. Vuelve en el header de la respuesta.
+- **`request_id`:** se respeta el `X-Request-ID` entrante si cumple `[A-Za-z0-9._-]{1,128}`; si no, se genera un UUID. Vuelve en el header de la respuesta, y CORS lo expone (`expose_headers`) para que el front pueda leerlo.
 - **Entre servicios:** properties lo reenvía a catalog y users con `request_id_headers()`.
 - **`user_id`:** lo setea `get_current_principal` en cada servicio. La línea de acceso lo toma de `request.state.principal`, porque el endpoint corre en otra task y el contextvar no vuelve al middleware.
 - **Excepción no prevista:** se loguea `unhandled_error` con traceback y se responde `500 {"message": "Internal server error", "code": "INTERNAL_ERROR"}`. CORS se registra después del middleware y lo envuelve, así que ese 500 lleva headers CORS.
@@ -87,5 +87,6 @@ Con JSON en stdout no hace falta cambiar código para recolectar. Cloud Logging 
 - `get_current_principal` setea `user_id_ctx` ([auth.py:107](backend/users-service/src/app/api/deps/auth.py#L107)).
 - properties reenvía `X-Request-ID` a catalog y users ([request_headers.py:4](backend/properties-service/src/app/integrations/request_headers.py#L4)).
 - `add_request_logging` se registra antes que `CORSMiddleware` ([main.py:19](backend/users-service/src/app/main.py#L19)).
+- CORS expone `X-Request-ID` al navegador ([main.py:29](backend/users-service/src/app/main.py#L29)).
 - El handler de `BaseError` loguea `ERROR` en 5xx y `WARNING` en 4xx ([exception_handlers.py:77](backend/users-service/src/app/api/handlers/exception_handlers.py#L77)).
 - El worker de Kafka de analytics loguea `CRITICAL` al morir ([runner.py:40](backend/analytics-service/src/app/workers/listing_created/runner.py#L40)).
