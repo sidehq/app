@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.handlers.exception_handlers import register_exception_handlers
 from app.api.main import api_router
-from app.api.middleware.request_logging import add_request_logging
+from app.api.middleware.request_logging import REQUEST_ID_HEADER, add_request_logging
 from app.core.logging.logger import setup_logging
 
 
@@ -22,6 +22,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[REQUEST_ID_HEADER],
     )
 
     register_exception_handlers(app)
