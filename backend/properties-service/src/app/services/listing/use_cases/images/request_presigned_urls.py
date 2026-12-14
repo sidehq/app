@@ -6,6 +6,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
 from app.core.exceptions.storage import StorageMisconfiguredError
+from app.core.logging.logger import get_logger
 from app.models.image import BatchStatus, PropertyImageUploadBatch
 from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
@@ -19,6 +20,8 @@ from app.services.listing.schemas.listing_schemas import (
 )
 from app.services.shared.ports.cache import CachePort
 from app.services.shared.ports.storage import StoragePort
+
+logger = get_logger(__name__)
 
 
 class RequestPresignedUrlsUseCase:
@@ -76,11 +79,19 @@ class RequestPresignedUrlsUseCase:
                 ttl=settings.PRESIGNED_URL_TTL_SECONDS,
             )
         except Exception:
+            logger.warning(
+                "image_upload_batch_failed",
+                extra={"property_id": str(request.property_id), "batch_id": str(batch.id)},
+            )
             batch.status = BatchStatus.failed
             try:
                 await self.uow.commit()
             except Exception:
-                pass
+                logger.warning(
+                    "image_upload_batch_status_not_saved",
+                    extra={"batch_id": str(batch.id), "status": BatchStatus.failed},
+                    exc_info=True,
+                )
             raise
 
         batch.status = BatchStatus.ready
@@ -90,6 +101,10 @@ class RequestPresignedUrlsUseCase:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
 
+        logger.info(
+            "image_upload_urls_issued",
+            extra={"property_id": str(request.property_id), "batch_id": str(batch.id), "count": count},
+        )
         return PresignedUrlsResponse(
             batch_id=batch.id,
             items=[

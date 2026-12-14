@@ -5,6 +5,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
 from app.core.exceptions.catalog_admin import AdminDivisionNotFoundError
+from app.core.logging.logger import get_logger
 from app.services.catalog_admin.helpers.db_error_translator import translate_db_error
 from app.services.catalog_admin.ports.unit_of_work import CatalogAdminUnitOfWork
 from app.services.catalog_admin.schemas.admin_division import (
@@ -13,6 +14,8 @@ from app.services.catalog_admin.schemas.admin_division import (
 )
 from app.services.shared.helpers.cache_keys import cache_key_admin_division
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class UpdateAdminDivisionUseCase:
@@ -43,6 +46,8 @@ class UpdateAdminDivisionUseCase:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
 
+        logger.info("admin_division_updated", extra={"admin_division_id": str(db_model.id)})
+
         try:
             await self.cache_client.set_json(
                 key=cache_key_admin_division(admin_division_id=db_model.id),
@@ -50,6 +55,6 @@ class UpdateAdminDivisionUseCase:
                 ttl=settings.CACHE_TTL_ENTITY_SECONDS,
             )
         except Exception:
-            pass
+            logger.warning("catalog_cache_refresh_failed", extra={"admin_division_id": str(db_model.id)}, exc_info=True)
 
         return AdminDivisionResponse.model_validate(db_model)

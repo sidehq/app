@@ -32,5 +32,5 @@ class ChangeAccountPasswordUseCase:
 
         logger.info(
             "password_change_ok",
-            extra={"extra": {"account_id": str(principal.sub)}},
+            extra={"account_id": str(principal.sub)},
         )

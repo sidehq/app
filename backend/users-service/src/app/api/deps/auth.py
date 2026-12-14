@@ -17,6 +17,7 @@ from jwt.exceptions import (
 
 from app.core.exceptions.auth import InvalidTokenException, MissingCookieException
 from app.core.exceptions.identity_provider import IdentityProviderUnavailableError
+from app.core.logging.context import user_id_ctx
 from app.core.logging.logger import get_logger
 from app.schemas.common import Principal
 from app.services.auth.schemas.tokens import RefreshToken
@@ -53,7 +54,7 @@ async def get_current_principal(request: Request) -> Principal:
     except PyJWKClientConnectionError as e:
         logger.exception(
             "jwks_connection_error",
-            extra={"extra": {"detail": str(e)}},
+            extra={"detail": str(e)},
         )
         raise IdentityProviderUnavailableError(detail=str(e), cause=e)
     except PyJWKClientError as e:
@@ -103,6 +104,7 @@ async def get_current_principal(request: Request) -> Principal:
     )
 
     request.state.principal = principal
+    user_id_ctx.set(str(principal.sub))
     return principal
 
 

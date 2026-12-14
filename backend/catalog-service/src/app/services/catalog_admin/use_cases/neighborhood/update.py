@@ -6,6 +6,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
 from app.core.exceptions.catalog_admin import NeighborhoodAdminNotFoundError
+from app.core.logging.logger import get_logger
 from app.services.catalog_admin.helpers.db_error_translator import translate_db_error
 from app.services.catalog_admin.ports.unit_of_work import CatalogAdminUnitOfWork
 from app.services.catalog_admin.schemas.neighborhood import (
@@ -18,6 +19,8 @@ from app.services.shared.helpers.cache_keys import (
 )
 from app.services.shared.helpers.geometry import geom_to_geojson
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class UpdateNeighborhoodUseCase:
@@ -48,6 +51,8 @@ class UpdateNeighborhoodUseCase:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
 
+        logger.info("neighborhood_updated", extra={"neighborhood_id": str(db_model.id)})
+
         cache_dict = db_model.model_dump(mode="json", exclude={"geom"})
         cache_dict["geom_geojson"] = geom_to_geojson(db_model.geom)
 
@@ -61,6 +66,6 @@ class UpdateNeighborhoodUseCase:
                 key=cache_key_neighborhoods(locality_id=cache_dict["locality_id"]),
             )
         except Exception:
-            pass
+            logger.warning("catalog_cache_refresh_failed", extra={"neighborhood_id": str(db_model.id)}, exc_info=True)
 
         return NeighborhoodAdminResponse.model_validate(db_model)

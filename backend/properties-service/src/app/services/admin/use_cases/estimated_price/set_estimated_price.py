@@ -6,8 +6,11 @@ from functools import partial
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.exceptions.listing import PropertyNotFoundError, SetEstimatedPriceError
+from app.core.logging.logger import get_logger
 from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
+
+logger = get_logger(__name__)
 
 
 class SetEstimatedPriceUseCase:
@@ -35,3 +38,8 @@ class SetEstimatedPriceUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise SetEstimatedPriceError(cause=exc, context={"property_id": str(property_id)}) from exc
+
+        logger.info(
+            "estimated_price_set",
+            extra={"property_id": str(property_id), "source": "admin" if principal else "model"},
+        )

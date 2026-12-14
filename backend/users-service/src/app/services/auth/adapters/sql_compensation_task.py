@@ -28,7 +28,7 @@ class SqlCompensationTaskRepository:
             self._session.rollback()
             logger.exception(
                 "kc_compensation_task_persist_failed",
-                extra={"extra": {"kc_user_id": str(cmd.kc_user_id), "task_type": str(cmd.task_type)}},
+                extra={"kc_user_id": str(cmd.kc_user_id), "task_type": str(cmd.task_type)},
             )
 
     async def add(self, cmd: CreateKcCompensationTask) -> None:

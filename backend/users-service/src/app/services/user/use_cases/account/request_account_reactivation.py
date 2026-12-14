@@ -2,6 +2,8 @@ import secrets
 
 from app.core.config.settings import settings
 from app.core.exceptions.account import AccountNotFoundError
+from app.core.logging.logger import get_logger
+from app.core.logging.utils import email_hash
 from app.models.account import AccountActionActor, AccountType
 from app.services.shared.helpers.security import hash_token
 from app.services.shared.helpers.url_builder import build_redirect_url
@@ -12,6 +14,8 @@ from app.services.user.services.get_profile_orchestrator import (
     ProfileApplicationService,
 )
 from app.services.user.services.reactivation_mailer import ReactivationMailer
+
+logger = get_logger(__name__)
 
 
 class RequestReactivationUseCase:
@@ -52,9 +56,17 @@ class RequestReactivationUseCase:
         try:
             account = await self.uow.accounts.get_by_email(email=normalized_email)
         except AccountNotFoundError:
+            logger.info(
+                "account_reactivation_request_ignored",
+                extra={"email_hash": email_hash(normalized_email), "reason": "not_found"},
+            )
             return
 
         if not self._is_eligible_for_reactivation(account):
+            logger.info(
+                "account_reactivation_request_ignored",
+                extra={"account_id": str(account.account_id), "reason": "not_eligible"},
+            )
             return
 
         token = secrets.token_urlsafe(32)
@@ -85,3 +97,4 @@ class RequestReactivationUseCase:
             name=display_name,
             redirect_url=redirect_url,
         )
+        logger.info("account_reactivation_requested", extra={"account_id": str(account.account_id)})

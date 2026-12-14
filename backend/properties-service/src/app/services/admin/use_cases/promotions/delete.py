@@ -4,6 +4,7 @@ from functools import partial
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.exceptions.listing import PromotionError, PromotionNotFoundError
+from app.core.logging.logger import get_logger
 from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
 from app.services.shared.helpers.cache_keys import (
@@ -13,6 +14,8 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class DeletePromotionUseCase:
@@ -35,6 +38,8 @@ class DeletePromotionUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise PromotionError(cause=exc, context={"property_id": str(property_id)}) from exc
+
+        logger.info("promotion_deactivated", extra={"property_id": str(property_id)})
 
         prop = promotion.property
         try:

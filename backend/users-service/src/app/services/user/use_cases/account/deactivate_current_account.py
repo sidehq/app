@@ -1,10 +1,13 @@
 from datetime import datetime, timezone
 
+from app.core.logging.logger import get_logger
 from app.models.account import AccountActionActor, AccountDeactivationReason
 from app.schemas.common import Principal
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_keys import account_cache_key, profile_cache_key
 from app.services.user.ports.unit_of_work import UserUnitOfWork
+
+logger = get_logger(__name__)
 
 
 class DeactivateCurrentAccountUseCase:
@@ -35,8 +38,10 @@ class DeactivateCurrentAccountUseCase:
             await self.uow.rollback()
             raise
 
+        logger.info("account_deactivated", extra={"account_id": str(account_id)})
+
         try:
             await self.cache.delete(key=account_cache_key(account_id))
             await self.cache.delete(key=profile_cache_key(account_id))
         except Exception:
-            pass
+            logger.warning("account_cache_invalidation_failed", extra={"account_id": str(account_id)}, exc_info=True)

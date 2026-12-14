@@ -1,13 +1,13 @@
 ---
 title: Runbook — catalog-service local dev
 status: draft
-last-verified: 2026-09-27
+last-verified: 2026-12-14
 owners: [catalog-service]
 related:
   - "[[catalog-service]]"
   - "[[catalog-service-architecture]]"
   - "[[analytics-service-local-dev]]"
-sources: [../../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../../sources/_shared/2026-09-07-entorno-dev-migrable.md]
+sources: [../../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../../sources/_shared/2026-09-07-entorno-dev-migrable.md, ../../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md]
 ---
 
 ## TL;DR
@@ -181,7 +181,7 @@ Los CSVs/GeoJSON de IDECA viven hoy localmente — pedirlos al equipo si no los 
 # Re-sync deps después de cambios en pyproject.toml
 uv sync
 
-# Correr tests
+# Correr tests (sin .env: tests/unit/conftest.py pone la URL de la base)
 uv run pytest
 
 # Ver migraciones aplicadas

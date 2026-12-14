@@ -37,10 +37,10 @@ class ListingWorkerRunner:
                         logger.info("worker_batch_cycle_done")
                         await asyncio.sleep(900)
         except Exception:
-            logger.exception("worker_fatal_error")
+            logger.critical("worker_fatal_error", exc_info=True)
             raise
 
 
 if __name__ == "__main__":
-    setup_logging()
+    setup_logging(service="analytics-worker")
     asyncio.run(ListingWorkerRunner().run())

@@ -1,5 +1,6 @@
 import os
 
+from app.core.logging.logger import get_logger
 from app.schemas.common import Principal
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_keys import profile_cache_key
@@ -9,6 +10,9 @@ from app.services.user.helpers.mapper import map_profile_db_to_schema
 from app.services.user.ports.unit_of_work import UserUnitOfWork
 from app.services.user.schemas.current import CurrentUserProfileOut
 from app.services.user.schemas.update import UpdateRequest
+
+logger = get_logger(__name__)
+
 
 PROFILE_CACHE_TTL_SECONDS = int(os.getenv("PROFILE_CACHE_TTL_SECONDS", "600"))
 
@@ -44,6 +48,8 @@ class UpdateCurrentProfileUseCase:
         except:
             await self.uow.rollback()
             raise
+
+        logger.info("profile_updated", extra={"account_id": str(account_id), "fields": sorted(data)})
 
         cache_key = profile_cache_key(account_id=account_id)
 

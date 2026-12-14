@@ -34,17 +34,17 @@ def translate_keycloak_error(
         if "invalid_grant" in text or "invalid user credentials" in text:
             match operation:
                 case "login":
-                    logger.warning("keycloak_login_invalid_credentials", extra={"extra": {"kc_error": text[:200]}})
+                    logger.warning("keycloak_login_invalid_credentials", extra={"kc_error": text[:200]})
                     raise InvalidCredentialsError(cause=error) from error
                 case "refresh":
-                    logger.warning("keycloak_refresh_token_failed", extra={"extra": {"kc_error": text[:200]}})
+                    logger.warning("keycloak_refresh_token_failed", extra={"kc_error": text[:200]})
                     raise InvalidRefreshTokenError(cause=error) from error
                 case "revoke":
                     logger.info("keycloak_revoke_token_already_invalid")
                     return
 
         if "invalid_client" in text or "unauthorized_client" in text:
-            logger.error("keycloak_client_misconfigured", extra={"extra": {"kc_error": text[:200]}})
+            logger.error("keycloak_client_misconfigured", extra={"kc_error": text[:200]})
             raise IdentityProviderMisconfiguredError(cause=error) from error
 
         logger.exception("keycloak_auth_error_unexpected")
@@ -57,17 +57,17 @@ def translate_keycloak_error(
         if status in (400, 401) and "invalid_grant" in text:
             match operation:
                 case "login":
-                    logger.warning("keycloak_login_invalid_credentials", extra={"extra": {"kc_status": status, "kc_error": text[:200]}})
+                    logger.warning("keycloak_login_invalid_credentials", extra={"kc_status": status, "kc_error": text[:200]})
                     raise InvalidCredentialsError(cause=error) from error
                 case "refresh":
-                    logger.warning("keycloak_refresh_token_failed", extra={"extra": {"kc_status": status, "kc_error": text[:200]}})
+                    logger.warning("keycloak_refresh_token_failed", extra={"kc_status": status, "kc_error": text[:200]})
                     raise InvalidRefreshTokenError(cause=error) from error
                 case "revoke":
                     logger.info("keycloak_revoke_token_already_invalid")
                     return
 
         if status in (400, 401) and ("invalid_client" in text or "unauthorized_client" in text):
-            logger.error("keycloak_client_misconfigured", extra={"extra": {"kc_status": status, "kc_error": text[:200]}})
+            logger.error("keycloak_client_misconfigured", extra={"kc_status": status, "kc_error": text[:200]})
             raise IdentityProviderMisconfiguredError(cause=error) from error
 
         if status in (400, 401) and "invalid_request" in text:
@@ -76,5 +76,5 @@ def translate_keycloak_error(
         logger.exception("keycloak_post_error_unexpected")
         raise IdentityProviderUnavailableError(detail=text, cause=error) from error
 
-    logger.exception("keycloak_post_error_unexpected", extra={"extra": {"kc_error": str(error).lower()}})
+    logger.exception("keycloak_post_error_unexpected", extra={"kc_error": str(error).lower()})
     raise IdentityProviderUnavailableError(cause=error) from error

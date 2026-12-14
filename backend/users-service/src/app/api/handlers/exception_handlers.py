@@ -1,3 +1,5 @@
+import logging
+
 import psycopg2
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -71,7 +73,12 @@ def register_exception_handlers(app: FastAPI) -> None:
         if exc.cause is not None:
             log_extra["cause"] = repr(exc.cause)
 
-        logger.warning("business_error", extra={"extra": log_extra})
+        logger.log(
+            logging.ERROR if status_code >= 500 else logging.WARNING,
+            "business_error",
+            extra=log_extra,
+            exc_info=exc if status_code >= 500 else None,
+        )
 
         return JSONResponse(
             status_code=status_code,
@@ -84,6 +91,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(ProgrammingError)
     async def sqlalchemy_programming_error_handler(request: Request, exc: ProgrammingError):
+        logger.error("database_programming_error", extra={"path": request.url.path}, exc_info=exc)
         orig = getattr(exc, "orig", None)
         if isinstance(orig, psycopg2.errors.UndefinedTable):
             return JSONResponse(

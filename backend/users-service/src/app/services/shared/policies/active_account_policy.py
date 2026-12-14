@@ -17,19 +17,19 @@ class AccountActivePolicy:
 
         account = await self.uow.accounts.get_by_email(email=email)
         if not account:
-            logger.info("account_not_found_by_email", extra={"extra": {"email_hash": email_h}})
+            logger.info("account_not_found_by_email", extra={"email_hash": email_h})
             raise InvalidCredentialsError()
 
         if not account.is_active:
-            logger.info("account_inactive_by_email", extra={"extra": {"email_hash": email_h}})
+            logger.info("account_inactive_by_email", extra={"email_hash": email_h})
             raise InvalidCredentialsError()
 
     async def ensure_active_by_id(self, *, account_id: uuid.UUID) -> None:
         account = await self.uow.accounts.get_by_id(account_id=account_id)
         if not account:
-            logger.info("account_not_found_by_id", extra={"extra": {"account_id": str(account_id)}})
+            logger.info("account_not_found_by_id", extra={"account_id": str(account_id)})
             raise InvalidCredentialsError()
 
         if not account.is_active:
-            logger.info("account_inactive_by_id", extra={"extra": {"account_id": str(account_id)}})
+            logger.info("account_inactive_by_id", extra={"account_id": str(account_id)})
             raise InvalidCredentialsError()
