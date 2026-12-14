@@ -1,7 +1,7 @@
 ---
 title: Runbook — analytics-service local dev
 status: stable
-last-verified: 2026-10-16
+last-verified: 2026-12-14
 owners: [analytics-service]
 related:
   - "[[analytics-service]]"
@@ -17,6 +17,7 @@ sources:
   - ../../../sources/_shared/2026-09-07-entorno-dev-migrable.md
   - ../../../sources/_shared/2026-09-27-minio-a-seaweedfs-y-rclone.md
   - ../../../sources/_shared/2026-10-16-backend-ci-reusable-and-test-deps.md
+  - ../../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md
 ---
 
 ## TL;DR
@@ -155,7 +156,7 @@ Una collection pública para obtener token de Keycloak + llamar `/predict` se cr
 # Re-sync deps después de cambios en pyproject.toml (incluye las de test, grupo dev)
 uv sync
 
-# Correr tests unitarios
+# Correr tests unitarios (sin .env: tests/unit/conftest.py pone la URL de la base)
 uv run python -m pytest tests/unit/
 
 # Conectarse a la DB (postgres-client viene preinstalado vía devcontainer feature)
