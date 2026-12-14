@@ -1,7 +1,7 @@
 ---
 title: Runbook — frontend local dev
 status: draft
-last-verified: 2026-12-01
+last-verified: 2026-12-13
 owners: [frontend]
 related:
   - "[[frontend]]"
@@ -19,6 +19,7 @@ sources:
   - ../../../sources/_shared/2026-10-17-front-delivery-ci-cd-and-cloudflare-terraform.md
   - ../../../sources/frontend/2026-10-17-front-backend-gap-review-and-eslint-cache.md
   - ../../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
+  - ../../../sources/frontend/2026-12-13-front-ci-vitest-and-pages-deploy.md
 ---
 
 ## TL;DR
@@ -154,7 +155,7 @@ Salida: `dist/` con assets estáticos. **Update 2026-10-17:** el destino es Clou
 
 `npm run build` está verde (re-verificado el 2026-10-09). Ojo: **solo corre ESLint**, no typecheckea los `.vue` — ver "Typecheck" abajo.
 
-**Sin pipeline de CI/CD al 2026-09-28**: no existe `.github/workflows`, así que ni lint, ni typecheck, ni build corren solos.
+**CI/CD desde el 2026-12-13** (`app` #50): `.github/workflows/frontend.yml` corre lint, typecheck, tests y build en cada PR que toca `frontend/**`, y en `main` deploya a Pages con `wrangler`. Detalle en [[dev-workflow]].
 
 **Variables de entorno en el build (2026-10-17).** `vue-cli-service build` mete cada `process.env.VUE_APP_*` dentro del JS (y `VUE_APP_GMAPS_KEY` dentro de `public/index.html`), así que los valores se fijan al **compilar**: Pages, o cualquier host estático, no inyecta nada al servir. Solo `.env.development` está versionado. Sin variables, `config/index.ts` cae a `/api/*`, que en Pages respondería el fallback con `index.html`. En producción los valores no van al repo: salen del Environment `production` de GitHub y el paso de build los pasa como `env:`. Ver [[open-items]] ("CD del front con `wrangler`").
 
@@ -186,19 +187,24 @@ npx -p vue-tsc@2 -p typescript@5.6 vue-tsc --noEmit -p tsconfig.json
 
 ## Tests
 
-**Sin tooling de tests ni de typecheck al 2026-09-28**:
-- No `vitest` ni `@vue/test-utils` en `devDependencies`.
-- No `vue-tsc` en `devDependencies`: corre con el `npx` fijado del script `typecheck` (sección "Typecheck").
-- No directorio `tests/` ni `__tests__/`.
-- No script `test` en `package.json`.
+```bash
+npm run test
+```
 
-El camino propuesto (Vite antes que Vitest, tests en composables y utils, CI por PR) está en [[open-items]], en "Camino del front a production grade".
+Vitest 5.1.2 desde el 2026-12-13 (`app` #50), con su propio `vitest.config.mts`: el build sigue en Vue CLI. Pide Node ^22.12 o ^24.
+
+- **Dónde:** `tests/unit/composables/<dominio>/<nombre>.spec.ts`, con la misma estructura que `src/composables/`. `vue-tsc` los revisa (el `tsconfig` incluye `tests/**`) y `lint:check` también los lintea.
+- **Cómo se aísla un composable:** `vi.mock` de los módulos de `@/api/...`, de los stores y de `vue-router`. `logger` está mockeado para todos en `tests/unit/setup.ts`, y `mockReset` limpia los mocks entre tests.
+- **Helpers en `tests/unit/helpers/`:** `axiosError` arma un `AxiosError` real con `status` y `data`, porque los composables clasifican los errores con `axios.isAxiosError`; `withSetup` monta el composable en un componente, para los que usan `onMounted`; `flushPromises` espera las promesas pendientes aunque haya fake timers.
+- **Entorno:** `node` por defecto; los specs que montan un componente declaran `// @vitest-environment happy-dom`.
+- **Cobertura hoy:** 67 tests en 9 composables (`usePagination`, `useAdminPage`, `useRowSelection`, `useModerateProperty`, `useFeed`, `useResetPassword`, `useChangePassword`, `useReactivateAccount` y `useUrlFilters`). Los demás composables y los utils no tienen tests.
+- No hay `@vue/test-utils`: los componentes y las vistas no se testean.
 
 ## Known gaps (actualizado 2026-10-04)
 
 1. **`auth.ts` (store Pinia) hardcodea URLs** — usa `usersApi` pero el store de Keycloak puede quedar desincronizado si cambia el host. Menor riesgo ahora que las instancias están centralizadas.
 2. ~~**Sin axios instance central**~~ — **resuelto** (2026-06-28): instancias dedicadas por servicio + interceptor de silent refresh. Ver [[frontend-architecture]] sección "API consumption pattern".
-3. **Sin tests** — ningún framework configurado.
+3. ~~**Sin tests**~~ — **resuelto en parte** (2026-12-13): Vitest cubre 9 composables (sección "Tests"); faltan el resto de composables, los utils y los componentes.
 4. ~~**CORS abierto**~~ — **resuelto** parcialmente: catalog y properties declaran orígenes explícitos con credenciales (fijos en código). En prod tienen que venir de configuración. El proxy webpack haría las requests same-origin en dev, pero hoy no se usa (gap 11).
 5. **Backends a mano** — no hay docker-compose service que arranque users/catalog/analytics automáticamente (se corren manualmente desde el devcontainer).
 6. **Firebase residual** — `firebase` aún en deps y usado en `LoginView.loginWithGoogle`. Ver [[adr-firebase-removal]].
@@ -236,6 +242,6 @@ npm run build -- --report   # genera dist/report.html (webpack-bundle-analyzer)
 - El devcontainer ([.devcontainer/Dockerfile](.devcontainer/Dockerfile)) incluye Node 24 + uv + pnpm preinstalados.
 - `forwardPorts` del devcontainer reenvía 8000-8003, 8080, 8180, 8888, 5050 y 5540 — el 8080 es justo el que usa Vue CLI por default ([devcontainer.json](.devcontainer/devcontainer.json)).
 - Backends NO están como service en el compose — se corren manualmente desde dentro del devcontainer (mismo patrón que [[analytics-service-local-dev]] y [[catalog-service-local-dev]]).
-- No hay tests configurados (ningún framework de test en `devDependencies`).
+- `npm run test` corre `vitest run`, y Vitest y `happy-dom` están en `devDependencies` ([package.json](frontend/package.json)).
 - `vue-tsc` no está en `devDependencies`: el script `typecheck` lo baja con `npx` y versiones fijadas, y `vue-cli-service build` no lo invoca ([package.json](frontend/package.json)).
 - Un `WARNING uvicorn.error: Invalid HTTP request received.` en el log de un backend, junto con un 400 de body vacío en el frontend, indica un problema de transporte (proxy/port-forwarding) antes de descartar el código de la app — verificar con `lsof -iTCP:<puerto>` quién escucha realmente ese puerto.

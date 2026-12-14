@@ -1,7 +1,7 @@
 ---
 title: Dev workflow — reglas de trabajo del monorepo
 status: stable
-last-verified: 2026-12-08
+last-verified: 2026-12-13
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -25,6 +25,7 @@ sources:
   - ../../sources/_shared/2026-12-05-ghcr-visibility-inherited-public-images.md
   - ../../sources/_shared/2026-12-08-ci-manual-rebuild-and-ghcr-credentials-removal.md
   - ../../sources/_shared/2026-12-08-bump-infra-image-component.md
+  - ../../sources/frontend/2026-12-13-front-ci-vitest-and-pages-deploy.md
 ---
 
 ## TL;DR
@@ -135,7 +136,8 @@ Un **harness** es el conjunto de controles que rodean el trabajo para que un err
 | Hook `Stop` | Cuando Claude termina el turno, si hay `.vue`/`.ts` cambiados | `npm run typecheck` (vue-tsc) | Sí: no deja cerrar el turno con errores de tipos | `.claude/hooks/stop-typecheck.sh` |
 | `make audit` | A mano | ruff + pytest por servicio, eslint, vue-tsc, links de la wiki → `audit-report.txt` | No (es un reporte) | `scripts/audit.sh` |
 | Pre-commit | En cada commit (desde el devcontainer) | Wiki staleness | No (solo avisa) | `.pre-commit-config.yaml` |
-| CI backend | En cada PR (`opened`, `synchronize`, `reopened`) y en cada push a `main` (o sea, cada merge). También a mano (`workflow_dispatch`) | `changes` detecta los servicios tocados; por cada uno, el reusable corre `lint` (ruff 0.17.1 sobre todo el servicio) y `test` (Python 3.10, `uv sync --locked`, `pytest tests/unit`); `ci-ok` resume. Solo en `main`, `build_push` publica la imagen de cada servicio en GHCR | Cuando la protección de rama exija `ci-ok` (aún no configurada) | `.github/workflows/backend-ci.yml` → `_backend-lint-unit-tests.yml` y `_backend-build-push-image.yml` |
+| CI backend | En cada PR (`opened`, `synchronize`, `reopened`) y en cada push a `main` (o sea, cada merge). También a mano (`workflow_dispatch`) | `changes` detecta los servicios tocados; por cada uno, el reusable corre `lint` (ruff 0.17.1 sobre todo el servicio) y `test` (Python 3.10, `uv sync --locked`, `pytest tests/unit`); `back-ci-ok` resume. Solo en `main`, `build_push` publica la imagen de cada servicio en GHCR | Cuando la protección de rama exija `back-ci-ok` (aún no configurada) | `.github/workflows/backend-ci.yml` → `_backend-lint-unit-tests.yml` y `_backend-build-push-image.yml` |
+| CI frontend | En cada PR y en cada push a `main`, si cambió `frontend/**` o el workflow. También a mano | `npm ci --ignore-scripts`, `lint:check`, `typecheck`, `test` (Vitest) y `build` en Node 24; `front-ci-ok` resume. Solo en `main`, `cloudflare_push` deploya a Pages | Cuando la protección de rama exija `front-ci-ok` (aún no configurada) | `.github/workflows/frontend.yml` |
 | SonarQube Cloud (plan free) | En cada PR (app de GitHub, análisis automático) | Quality Gate sobre el código nuevo; sin cobertura, porque el análisis automático no la recibe | No: check "SonarCloud Code Analysis" consultivo | Configuración en SonarQube Cloud; no hay `sonar-project.properties` |
 
 Detalles del hook `Stop`:
@@ -144,7 +146,7 @@ Detalles del hook `Stop`:
 
 Si el devcontainer está apagado, los dos hooks avisan y no bloquean: nunca caen al host.
 
-**Comandos base** (definidos una vez, los usan hooks y `audit.sh`): en `frontend/package.json`, `lint:check` (`eslint --ext .ts,.vue src`; sin `--ext` ESLint no revisa los `.vue`) y `typecheck` (vue-tsc 2 con TypeScript 5.6 fijados vía `npx`, sin tocar las dependencias del proyecto).
+**Comandos base** (definidos una vez, los usan hooks y `audit.sh`): en `frontend/package.json`, `lint:check` (`eslint --ext .ts,.vue src tests`; sin `--ext` ESLint no revisa los `.vue`), `test` (`vitest run`) y `typecheck` (vue-tsc 2 con TypeScript 5.6 fijados vía `npx`, sin tocar las dependencias del proyecto).
 
 **Saltarlo en una emergencia:** `/hooks` en Claude Code para desactivarlos en la sesión, o `"disableAllHooks": true` en `.claude/settings.local.json` (personal, no se commitea).
 
@@ -160,12 +162,12 @@ El hook `post-edit-lint.sh` y `scripts/audit.sh` todavía usan `uvx ruff` sin ve
 **Caller `backend-ci.yml` (2026-10-16).** No tiene filtro `paths` en el `on`: arranca en todos los PRs y decide qué correr en tres jobs (cuatro desde el 2026-12-05, ver abajo).
 - `changes`: `dorny/paths-filter` (permisos `contents: read` y `pull-requests: read`) arma la lista de servicios con cambios bajo `backend/<servicio>/**`. Si cambia algo compartido (`backend/ruff.toml` o cualquiera de los tres workflows), la lista son los 4 servicios.
 - `lint_and_test`: matriz sobre esa lista (`fail-fast: false`) que llama al reusable con `path: backend/<servicio>`. Se salta si la lista está vacía.
-- `ci-ok`: corre siempre y falla si algún job anterior terminó en `failure` o `cancelled`.
+- `back-ci-ok`: corre siempre y falla si algún job anterior terminó en `failure` o `cancelled`. Se llamaba `ci-ok` hasta el 2026-12-13: compartía el nombre con el check del front, y un ruleset que pidiera `ci-ok` podía darse por cumplido con cualquiera de los dos.
 
-`ci-ok` es el único check que debe ser obligatorio en la protección de rama. Los nombres de la matriz cambian según el PR (`lint_and_test (<servicio>) / lint`), y un filtro `paths` en el `on` dejaría los checks obligatorios esperando para siempre en los PRs que no tocan backend. La `concurrency` agrupa por workflow y número de PR, con `cancel-in-progress`: un push nuevo cancela la ejecución anterior del mismo PR. Corrió por primera vez en el PR #34: detectó los 4 servicios y los 8 jobs y `ci-ok` pasaron, cada uno en unos 30 s. Si GitHub deja un job en `in_progress` con todos sus pasos terminados (pasó una vez con `changes`), se arregla con `gh run rerun <run-id>`.
+`back-ci-ok` es el check del backend que debe ser obligatorio en la protección de rama. Los nombres de la matriz cambian según el PR (`lint_and_test (<servicio>) / lint`), y un filtro `paths` en el `on` dejaría los checks obligatorios esperando para siempre en los PRs que no tocan backend. La `concurrency` agrupa por workflow y número de PR, con `cancel-in-progress`: un push nuevo cancela la ejecución anterior del mismo PR. Corrió por primera vez en el PR #34: detectó los 4 servicios y los 8 jobs y `ci-ok` pasaron, cada uno en unos 30 s. Si GitHub deja un job en `in_progress` con todos sus pasos terminados (pasó una vez con `changes`), se arregla con `gh run rerun <run-id>`.
 
 **Build y push de imágenes (2026-12-05).** `backend-ci.yml` también corre en `push` a `main`. Los pushes directos están bloqueados, pero cada merge genera ese evento.
-- `build_push`: matriz por servicio con `needs: [changes, ci-ok]` y `if: github.ref == 'refs/heads/main'`. En los PRs el ref es `refs/pull/<n>/merge` y queda *skipped*, así que solo se publica lo que pasó lint y tests sobre un commit de `main`. Es el único job con `packages: write`; el resto del archivo es `contents: read`.
+- `build_push`: matriz por servicio con `needs: [changes, back-ci-ok]` y `if: github.ref == 'refs/heads/main'`. En los PRs el ref es `refs/pull/<n>/merge` y queda *skipped*, así que solo se publica lo que pasó lint y tests sobre un commit de `main`. Es el único job con `packages: write`; el resto del archivo es `contents: read`.
 - El reusable `_backend-build-push-image.yml` recibe `service` y publica `ghcr.io/sidehq/<service>:<sha completo>`, solo `linux/amd64` (los nodos son `e2-standard-2`), con los labels OCI de `docker/metadata-action` y caché `gha` separada por servicio. Se autentica con `GITHUB_TOKEN`, sin PAT. Las actions van fijadas por SHA.
 - Las imágenes son públicas: un paquete creado desde un workflow con `GITHUB_TOKEN` hereda la visibilidad del repo. No llevan secretos: los Dockerfiles copian `pyproject.toml`, `uv.lock` y `src/`, y la config llega en runtime por ESO ([[gitops-repo]]). Ningún secreto va como `--build-arg` ni `ENV`, porque quedaría en `docker history`.
 - En `main`, la `concurrency` agrupa por `run_id`: una ejecución cancelada dejaría su commit sin imagen, y la siguiente solo compara contra su commit anterior. En los PRs sigue por número de PR.
@@ -185,7 +187,16 @@ El hook `post-edit-lint.sh` y `scripts/audit.sh` todavía usan `uvx ruff` sin ve
 
 **`.gitignore` (2026-10-16).** El de la raíz cubre las cachés y artefactos de las herramientas (`.venv/`, `.ruff_cache/`, `.pytest_cache/`, `.mypy_cache/`, `htmlcov/`, `coverage.xml`, `dist/`, `build/`) y los archivos de editor y sistema (`.idea/`, `.vscode/`, `*.swp`, `.DS_Store`). Los servicios backend ya no tienen `.gitignore` propio; `frontend/` conserva el suyo.
 
-**Pendiente:** exigir `ci-ok` en el ruleset de `main`, Dependabot para las actions fijadas por SHA, cobertura en Sonar, ruff fijado en el hook y en `audit.sh`, CI del front, tests del front (Vitest), lint y typecheck en el pre-commit, y un typechecker para el backend (ningún servicio tiene mypy/pyright). Ver [[open-items]].
+**CI frontend (2026-12-13, `app` #50).** `.github/workflows/frontend.yml`, con el mismo esquema que el del backend:
+- `changes`: `paths-filter` sobre `frontend/**` y el propio workflow, con salida booleana `frontend`. Una corrida manual cuenta como cambio.
+- `lint_and_test`: `npm ci --ignore-scripts` (regla S6505 de Sonar; tests y build pasan sin los install scripts), `lint:check`, `typecheck`, `test` y `build` en Node 24, que es lo mínimo para Vitest 5 junto con 22.12.
+- `front-ci-ok`: el check que debe ser obligatorio.
+- `cloudflare_push`: solo en `main` (push o manual) y solo si `lint_and_test` pasó. Corre en el Environment `production`, falla antes del build si falta alguna `VUE_APP_*` o `CLOUDFLARE_PAGES_PROJECT` (una vacía no cae al default de `config/index.ts`, porque usa `??`), compila y corre `wrangler pages deploy dist --branch=main` con `cloudflare/wrangler-action` v4.1.3 y wrangler 4.169.1. Su `concurrency` hace un deploy a la vez y no cancela.
+- Falta configurar en GitHub el Environment `production`: *Deployment branches* solo `main`; secrets `CLOUDFLARE_API_TOKEN` (solo *Pages: Edit*) y `CLOUDFLARE_ACCOUNT_ID`; variables `CLOUDFLARE_PAGES_PROJECT` y las 5 `VUE_APP_*`.
+
+Los tests viven en `frontend/tests/unit/` con su propio `vitest.config.mts` (alias `@`, `mockReset` y `logger` mockeado en el setup); el build sigue en Vue CLI. Detalle en [[frontend-local-dev]].
+
+**Pendiente:** exigir `back-ci-ok` y `front-ci-ok` en el ruleset de `main`, Dependabot para las actions fijadas por SHA, cobertura en Sonar, ruff fijado en el hook y en `audit.sh`, lint y typecheck en el pre-commit, y un typechecker para el backend (ningún servicio tiene mypy/pyright). Ver [[open-items]].
 
 ## Claims
 
@@ -199,13 +210,13 @@ El hook `post-edit-lint.sh` y `scripts/audit.sh` todavía usan `uvx ruff` sin ve
 - Commits desde el host requieren `pipx install pre-commit && pre-commit install` manualmente — el hook no aplica dentro del container.
 - `.claude/settings.json` registra un hook `PostToolUse` (matcher `Edit|Write|MultiEdit`) que corre `.claude/hooks/post-edit-lint.sh` y un hook `Stop` que corre `.claude/hooks/stop-typecheck.sh` ([.claude/settings.json](.claude/settings.json)).
 - Los dos hooks ejecutan las herramientas con `docker compose exec -T develop` y salen con código 0 y un aviso si el contenedor `develop` no está corriendo ([.claude/hooks/](.claude/hooks)).
-- `frontend/package.json` define `lint:check` y `typecheck`, y `scripts/audit.sh` los invoca ([frontend/package.json](frontend/package.json), [scripts/audit.sh](scripts/audit.sh)).
+- `frontend/package.json` define `lint:check`, `typecheck` y `test`, y `scripts/audit.sh` invoca los dos primeros ([frontend/package.json](frontend/package.json), [scripts/audit.sh](scripts/audit.sh)).
 - `.claude/.cache/` está en `.gitignore` ([.gitignore](.gitignore)).
 - `.gitignore` de la raíz ignora `.venv/`, `.ruff_cache/`, `.pytest_cache/`, `htmlcov/` y `.DS_Store`; ningún `backend/*-service` tiene `.gitignore` propio ([.gitignore](.gitignore)).
 - `.github/workflows/backend-ci.yml` corre en `pull_request` (`opened`, `synchronize`, `reopened`), en `push` a `main` y en `workflow_dispatch`, sin filtro `paths`, con `concurrency` por número de PR (o por `run_id` fuera de un PR) y `cancel-in-progress: true` ([backend-ci.yml](.github/workflows/backend-ci.yml)).
 - En `backend-ci.yml`, el job `changes` usa `dorny/paths-filter` con un filtro por servicio más uno `shared` (`backend/ruff.toml` y los tres workflows) que expande la salida `services` a los 4 servicios; en `workflow_dispatch` no corre el filtro y la salida son los 4 ([backend-ci.yml](.github/workflows/backend-ci.yml)).
-- En `backend-ci.yml`, `lint_and_test` es una matriz sobre `services` que llama a `./.github/workflows/_backend-lint-unit-tests.yml` con `path: backend/<servicio>`, y `ci-ok` corre con `if: always()` y falla si algún job previo terminó en `failure` o `cancelled` ([backend-ci.yml](.github/workflows/backend-ci.yml)).
-- En `backend-ci.yml`, `build_push` depende de `changes` y `ci-ok`, corre solo si `github.ref == 'refs/heads/main'`, tiene `packages: write` y llama a `./.github/workflows/_backend-build-push-image.yml` por servicio ([backend-ci.yml](.github/workflows/backend-ci.yml)).
+- En `backend-ci.yml`, `lint_and_test` es una matriz sobre `services` que llama a `./.github/workflows/_backend-lint-unit-tests.yml` con `path: backend/<servicio>`, y `back-ci-ok` corre con `if: always()` y falla si algún job previo terminó en `failure` o `cancelled` ([backend-ci.yml](.github/workflows/backend-ci.yml)).
+- En `backend-ci.yml`, `build_push` depende de `changes` y `back-ci-ok`, corre solo si `github.ref == 'refs/heads/main'`, tiene `packages: write` y llama a `./.github/workflows/_backend-build-push-image.yml` por servicio ([backend-ci.yml](.github/workflows/backend-ci.yml)).
 - `.github/workflows/_backend-build-push-image.yml` es un reusable con input `service` que construye `backend/<service>` para `linux/amd64` y lo publica como `ghcr.io/sidehq/<service>` con el SHA del commit como tag, autenticado con `GITHUB_TOKEN` ([_backend-build-push-image.yml](.github/workflows/_backend-build-push-image.yml)).
 - En `backend-ci.yml`, `bump_infra` depende de `build_push`, corre con `!cancelled()` salvo que `build_push` haya quedado *skipped*, y llama a `.github/scripts/bump-infra.sh` con un token de `actions/create-github-app-token` limitado a `sidehq/infra` ([backend-ci.yml](.github/workflows/backend-ci.yml)).
 - `.github/scripts/bump-infra.sh` salta un servicio si `infra` ya fija un `App-Commit` más nuevo y reintenta el push hasta 5 veces desde el `main` nuevo ([bump-infra.sh](.github/scripts/bump-infra.sh)).
@@ -214,3 +225,5 @@ El hook `post-edit-lint.sh` y `scripts/audit.sh` todavía usan `uvx ruff` sin ve
 - `backend/ruff.toml` fija `target-version = "py310"`, ignora `BLE001` y `S110`, declara `fastapi.Depends`/`fastapi.Query` como llamadas inmutables para `B008` y `app` como first-party; `catalog-service/pyproject.toml` la extiende ([backend/ruff.toml](backend/ruff.toml)).
 - Los 4 servicios fijan `ruff==0.17.1` en `[dependency-groups] dev`, la misma versión que usa el job `lint` del reusable ([users-service/pyproject.toml](backend/users-service/pyproject.toml)).
 - Los 4 servicios backend declaran sus deps de test en `[dependency-groups] dev`, y sus Dockerfiles instalan con `uv sync --frozen --no-dev` ([users-service/pyproject.toml](backend/users-service/pyproject.toml), [users-service/Dockerfile](backend/users-service/Dockerfile)).
+- `.github/workflows/frontend.yml` corre `lint:check`, `typecheck`, `test` y `build` en `lint_and_test`, resume en `front-ci-ok` y deploya con `wrangler pages deploy` en `cloudflare_push`, que corre en el Environment `production` solo sobre `main` ([frontend.yml](.github/workflows/frontend.yml)).
+- `frontend/vitest.config.mts` toma los tests de `tests/unit/**/*.spec.ts` ([vitest.config.mts](frontend/vitest.config.mts)).
