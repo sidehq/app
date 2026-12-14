@@ -16,6 +16,7 @@ from jwt.exceptions import (
 
 from app.core.config.settings import settings
 from app.core.exceptions.base import BaseError
+from app.core.logging.context import user_id_ctx
 from app.schemas.principal import Principal
 
 
@@ -93,6 +94,7 @@ async def get_current_principal(request: Request) -> Principal:
         roles=roles,
     )
     request.state.principal = principal
+    user_id_ctx.set(str(principal.sub))
     return principal
 
 

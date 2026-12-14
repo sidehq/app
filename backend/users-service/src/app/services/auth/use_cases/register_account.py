@@ -60,14 +60,14 @@ class RegisterAccountUseCase:
         email_h = email_hash(req.email)
         logger.info(
             "register_email_check_started",
-            extra={"extra": {"email_hash": email_h}},
+            extra={"email_hash": email_h},
         )
 
         await self.email_policy.ensure_email_available(email=req.email)
 
         logger.info(
             "register_email_check_ok",
-            extra={"extra": {"email_hash": email_h}},
+            extra={"email_hash": email_h},
         )
 
         kc_user_id: uuid.UUID | None = None
@@ -90,7 +90,7 @@ class RegisterAccountUseCase:
 
             logger.info(
                 "register_ok",
-                extra={"extra": {"email_hash": email_h, "kc_user_id": str(kc_user_id)}},
+                extra={"email_hash": email_h, "kc_user_id": str(kc_user_id)},
             )
             return account
 
@@ -121,11 +121,9 @@ class RegisterAccountUseCase:
             logger.exception(
                 "register_failed",
                 extra={
-                    "extra": {
-                        "email_hash": email_h,
-                        "kc_user_id": str(kc_user_id) if kc_user_id else None,
-                        "error_type": type(e).__name__,
-                    }
+                    "email_hash": email_h,
+                    "kc_user_id": str(kc_user_id) if kc_user_id else None,
+                    "error_type": type(e).__name__,
                 },
             )
 

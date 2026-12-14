@@ -27,11 +27,11 @@ class IdentityCompensationOrchestrator:
 
         try:
             await self.idp.delete_account(kc_user_id)
-            logger.info("idp_user_delete_succeeded", extra={"extra": extra})
+            logger.info("idp_user_delete_succeeded", extra=extra)
             return
 
         except Exception as e:
-            logger.exception("idp_user_delete_failed", extra={"extra": extra})
+            logger.exception("idp_user_delete_failed", extra=extra)
 
             task = CreateKcCompensationTask(
                 kc_user_id=kc_user_id,

@@ -22,8 +22,6 @@ class LogoutUseCase:
         logger.info(
             "auth_logout_success",
             extra={
-                "extra": {
-                    "has_refresh_token": bool(refresh_token),
-                }
+                "has_refresh_token": bool(refresh_token),
             },
         )

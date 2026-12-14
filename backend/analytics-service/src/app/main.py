@@ -3,18 +3,19 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.handlers.exception_handlers import register_exception_handlers
 from app.api.main import api_router
-from app.api.middleware.correlation_id import add_correlation_id
+from app.api.middleware.request_logging import add_request_logging
 from app.core.logging.logger import setup_logging
 
 
 def create_app() -> FastAPI:
-    setup_logging()
+    setup_logging(service="analytics-service")
 
     app = FastAPI(
         title="Analytics ms",
         version="0.1.0",
     )
 
+    add_request_logging(app)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:8080"],
@@ -23,7 +24,6 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    add_correlation_id(app)
     register_exception_handlers(app)
 
     app.include_router(api_router, prefix="/v1")

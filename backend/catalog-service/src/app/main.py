@@ -3,12 +3,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.handlers.exception_handlers import register_exception_handlers
 from app.api.main import api_router
-from app.api.middleware.correlation_id import add_correlation_id
+from app.api.middleware.request_logging import add_request_logging
 from app.core.logging.logger import setup_logging
 
 
 def create_app() -> FastAPI:
-    setup_logging()
+    setup_logging(service="catalog-service")
 
     app = FastAPI(
         title="Catalog ms",
@@ -16,6 +16,7 @@ def create_app() -> FastAPI:
         generate_unique_id_function=lambda route: route.name,
     )
 
+    add_request_logging(app)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://localhost:8080", "http://127.0.0.1:8080"],
@@ -24,7 +25,6 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    add_correlation_id(app)
     register_exception_handlers(app)
 
     app.include_router(api_router, prefix="/v1")
