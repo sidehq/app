@@ -28,3 +28,31 @@ def test_settings_cache_ttl_custom():
         from app.core.config.settings import Settings
         s = Settings()
         assert s.CACHE_REACTIVATION_TTL_SECONDS == 1800
+
+
+def test_settings_cors_origins_default_to_local_dev(monkeypatch):
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    from app.core.config.settings import Settings
+
+    assert Settings().CORS_ORIGINS == ["http://localhost:8080", "http://127.0.0.1:8080"]
+
+
+def test_settings_cors_origins_from_env(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", " https://app.example.com , https://admin.example.com,")
+    from app.core.config.settings import Settings
+
+    assert Settings().CORS_ORIGINS == ["https://app.example.com", "https://admin.example.com"]
+
+
+def test_settings_cookie_secure_defaults_to_false(monkeypatch):
+    monkeypatch.delenv("COOKIE_SECURE", raising=False)
+    from app.core.config.settings import Settings
+
+    assert Settings().COOKIE_SECURE is False
+
+
+def test_settings_cookie_secure_from_env(monkeypatch):
+    monkeypatch.setenv("COOKIE_SECURE", "True")
+    from app.core.config.settings import Settings
+
+    assert Settings().COOKIE_SECURE is True

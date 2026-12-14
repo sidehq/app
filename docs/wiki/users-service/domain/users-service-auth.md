@@ -1,7 +1,7 @@
 ---
 title: Dominio auth — users-service
 status: draft
-last-verified: 2026-10-24
+last-verified: 2026-12-14
 owners: [users-service]
 related:
   - "[[users-service]]"
@@ -9,7 +9,7 @@ related:
   - "[[users-service-keycloak]]"
   - "[[adr-keycloak-saga-compensation]]"
   - "[[adr-action-tokens-redis]]"
-sources: [../../../sources/users-service/2026-05-28-foundational-exploration.md, ../../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md, ../../../sources/users-service/2026-10-18-smtp-email-adapter-and-api-layout.md, ../../../sources/frontend/2026-10-24-reset-password-flow-wired.md]
+sources: [../../../sources/users-service/2026-05-28-foundational-exploration.md, ../../../sources/_shared/2026-10-14-mvp-close-and-demo-infra-costs.md, ../../../sources/users-service/2026-10-18-smtp-email-adapter-and-api-layout.md, ../../../sources/frontend/2026-10-24-reset-password-flow-wired.md, ../../../sources/_shared/2026-12-14-cors-and-cookie-from-env.md, ../../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md]
 ---
 
 ## TL;DR
@@ -50,6 +50,8 @@ Así nunca queda un usuario en Keycloak sin su `Account` local; si la limpieza i
 - **refresh**: toma el `refresh_token` de la cookie, pide nuevos tokens, re-setea cookies.
 - **logout**: borra las cookies y revoca el refresh token en Keycloak (best-effort).
 - **change-password**: tras cambiar, borra las cookies (fuerza re-login).
+- **Token malformado**: `get_current_principal` responde `InvalidTokenException` (401). El `DecodeError` que lanza `get_signing_key_from_jwt` al leer el `kid` se atrapa como `InvalidTokenError` (2026-12-14).
+- **`Secure`**: lo decide `COOKIE_SECURE`, que vale `false` si no está (local por HTTP) y `true` en el `config.env` de prod. Se aplica igual al setear y al borrar. No llevan `Domain`: todos los servicios cuelgan de `api.<dominio>`, así que la cookie host-only llega a los cuatro.
 
 ## Reset de contraseña — token de un solo uso
 
@@ -74,6 +76,8 @@ Los endpoints de request (reset / reactivación) siempre responden 202 con mensa
 
 ## Claims
 
+- Un token malformado responde 401, no 500 ([auth.py:61](backend/users-service/src/app/api/deps/auth.py#L61)).
+- Las cookies de auth llevan `Secure` según `COOKIE_SECURE`, con `false` por defecto ([cookies.py:20](backend/users-service/src/app/api/http/cookies.py#L20), [settings.py:26](backend/users-service/src/app/core/config/settings.py#L26)).
 - El registro crea primero el usuario en Keycloak y usa su UUID como `account_id` ([register_account.py:77-85](backend/users-service/src/app/services/auth/use_cases/register_account.py#L77-L85)).
 - Si la persistencia falla, se intenta borrar el usuario de Keycloak; si ese borrado falla, se encola un `KcCompensationTask` ([register_account.py:98-138](backend/users-service/src/app/services/auth/use_cases/register_account.py#L98-L138)).
 - El reset password guarda en Redis el `account_id` bajo el hash del token con TTL ([request_reset_password.py:34-41](backend/users-service/src/app/services/auth/use_cases/request_reset_password.py#L34-L41)).

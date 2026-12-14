@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna de analytics-service
 status: draft
-last-verified: 2026-06-16
+last-verified: 2026-12-14
 owners: [analytics-service]
 related:
   - "[[architecture]]"
@@ -14,6 +14,7 @@ sources:
   - ../../sources/analytics-service/2026-05-20-prediction-wiring-and-batch-uc.md
   - ../../sources/analytics-service/2026-05-20-kafka-consumer-design.md
   - ../../sources/analytics-service/2026-05-23-worker-runner-kafka-idempotency.md
+  - ../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md
 ---
 
 ## TL;DR
@@ -154,7 +155,7 @@ JWT del usuario llega vía la cookie `access_token` (mismo patrón que catalog/p
 
 Para el flujo server-to-server (Kafka), el `principal` es `SYSTEM_PRINCIPAL_ID` (UUID fijo en settings), no el usuario real. Ver `[[adr-auth-keycloak-jwt]]`.
 
-`api/deps/auth.py` implementa `get_current_principal` — lee cookie `access_token`, valida JWT contra Keycloak vía `PyJWKClient`. `UnauthorizedError` y `ForbiddenError` viven en `core/exceptions/auth.py` (no en el dep).
+`api/deps/auth.py` implementa `get_current_principal` — lee cookie `access_token`, valida JWT contra Keycloak vía `PyJWKClient`. `UnauthorizedError` y `ForbiddenError` viven en `core/exceptions/auth.py` (no en el dep). Un token malformado da `UnauthorizedError`: el `DecodeError` que lanza `get_signing_key_from_jwt` al leer el `kid` se atrapa como `InvalidTokenError` (2026-12-14).
 
 ## Errores y exception handling
 
@@ -188,6 +189,7 @@ Ver [[analytics-service-kafka-consumer]] para el detalle.
 
 ## Claims
 
+- Un token malformado responde 401, no 500 ([auth.py:41](backend/analytics-service/src/app/api/deps/auth.py#L41)).
 - `api/deps/` tiene tres archivos: `auth.py` (JWT), `db.py` (session), `prediction.py` (model + UoW + UC); `__init__.py` vacío.
 - En el path HTTP, `ModelClient` y `AVMModelAdapter` se instancian con `@lru_cache(maxsize=1)` en `api/deps/prediction.py` — singleton por proceso uvicorn ([deps/prediction.py](backend/analytics-service/src/app/api/deps/prediction.py)).
 - En el worker, `ModelClient` y `AVMModelAdapter` se instancian directamente en `ListingWorkerRunner.__init__` — singleton por proceso worker, independiente del anterior ([runner.py](backend/analytics-service/src/app/workers/listing_created/runner.py)).

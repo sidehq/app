@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna de catalog-service
 status: stable
-last-verified: 2026-10-14
+last-verified: 2026-12-14
 owners: [catalog-service]
 related:
   - "[[architecture]]"
@@ -11,7 +11,7 @@ related:
   - "[[adr-poi-cache-aside]]"
   - "[[adr-isochrone-ors-h3]]"
   - "[[adr-geospatial-feature-engineering]]"
-sources: [../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../sources/catalog-service/2026-10-04-admin-neighborhoods-read-endpoints.md, ../../sources/frontend/2026-10-04-admin-neighborhoods-tab.md, ../../sources/catalog-service/2026-10-14-admin-pagination-standard.md]
+sources: [../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../sources/catalog-service/2026-10-04-admin-neighborhoods-read-endpoints.md, ../../sources/frontend/2026-10-04-admin-neighborhoods-tab.md, ../../sources/catalog-service/2026-10-14-admin-pagination-standard.md, ../../sources/_shared/2026-12-14-cors-and-cookie-from-env.md, ../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md]
 ---
 
 ## TL;DR
@@ -167,7 +167,7 @@ Patrón **distinto al de analytics-service**:
 - Se cachea en `request.state.principal` para no re-validar dentro del mismo request.
 - `require_admin` chequea `settings.ADMIN_ROLE in principal.roles` (default `"admin"`).
 
-Errores: `UnauthorizedError` (HTTP 401) y `ForbiddenError` (HTTP 403), ambos extends `BaseError`.
+Errores: `UnauthorizedError` (HTTP 401) y `ForbiddenError` (HTTP 403), ambos extends `BaseError`. Un token malformado también es 401: `get_signing_key_from_jwt` lee el `kid` y lanza `DecodeError`, que se atrapa como `InvalidTokenError` (2026-12-14).
 
 > **Nota cross-service**: la divergencia cookie-vs-header debería conciliarse a futuro. analytics-service y catalog-service usan patrones diferentes hoy. Ver `[[adr-auth-keycloak-jwt]]`.
 
@@ -207,11 +207,13 @@ Familias en `core/exceptions/`:
 
 ## Middleware
 
-- **CORSMiddleware** con `allow_origins=["*"]` — más permisivo que analytics, anticipando que el frontend Vue llama directo.
+- **CORSMiddleware** con los orígenes de `CORS_ORIGINS`, separados por comas; si no está, `localhost:8080` y `127.0.0.1:8080`. Igual en los 4 servicios.
 - **correlation_id** — mismo patrón que analytics.
 
 ## Claims
 
+- Un token malformado responde 401, no 500 ([auth.py:57](backend/catalog-service/src/app/api/deps/auth.py#L57)).
+- Los orígenes CORS salen de `CORS_ORIGINS`, con los de local por defecto ([settings.py:40](backend/catalog-service/src/app/core/config/settings.py#L40)).
 - El layout sigue el hex pattern del backend con 3 dominios paralelos: `catalog_admin`, `geo_catalog`, `geo_resolution` ([services/](backend/catalog-service/src/app/services)).
 - `services/shared/` aloja el `CachePort` y `RedisCacheAdapter` reutilizados por los 3 dominios ([shared/adapters/redis_cache_adapter.py](backend/catalog-service/src/app/services/shared/adapters/redis_cache_adapter.py)).
 - Auth lee el JWT desde la **cookie** `access_token`, no del header `Authorization` ([auth.py:45](backend/catalog-service/src/app/api/deps/auth.py#L45)).
