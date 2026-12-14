@@ -1,8 +1,4 @@
-"""Guards against log calls that only fail, or lose data, when the line runs.
-
-`logging.makeRecord` raises KeyError if `extra=` carries a reserved LogRecord
-attribute, and the formatter drops keys that clash with its own fields.
-"""
+"""Catches `extra=` keys that raise KeyError in makeRecord or that the formatter drops."""
 import ast
 import logging
 import pathlib

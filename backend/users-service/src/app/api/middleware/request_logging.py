@@ -1,4 +1,5 @@
 import logging
+import re
 import time
 import uuid
 
@@ -11,6 +12,8 @@ from app.core.logging.logger import get_logger
 logger = get_logger(__name__)
 
 REQUEST_ID_HEADER = "X-Request-ID"
+# The header comes from the internet; anything else gets a fresh id.
+VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 # Kubelet probes hit it every few seconds and would bury real traffic.
 UNLOGGED_PATHS = frozenset({"/v1/health"})
 
@@ -18,7 +21,7 @@ UNLOGGED_PATHS = frozenset({"/v1/health"})
 def add_request_logging(app: FastAPI) -> None:
     @app.middleware("http")
     async def request_logging_middleware(request: Request, call_next) -> Response:
-        request_id = request.headers.get(REQUEST_ID_HEADER) or str(uuid.uuid4())
+        request_id = _request_id_from(request)
         request_token = request_id_ctx.set(request_id)
         started = time.perf_counter()
         try:
@@ -37,6 +40,11 @@ def add_request_logging(app: FastAPI) -> None:
             return response
         finally:
             request_id_ctx.reset(request_token)
+
+
+def _request_id_from(request: Request) -> str:
+    received = request.headers.get(REQUEST_ID_HEADER, "")
+    return received if VALID_REQUEST_ID.fullmatch(received) else str(uuid.uuid4())
 
 
 def _log_request(request: Request, status_code: int, elapsed_s: float) -> None:
