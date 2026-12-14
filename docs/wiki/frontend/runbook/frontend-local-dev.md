@@ -1,7 +1,7 @@
 ---
 title: Runbook — frontend local dev
 status: draft
-last-verified: 2026-12-01
+last-verified: 2026-12-14
 owners: [frontend]
 related:
   - "[[frontend]]"
@@ -19,6 +19,7 @@ sources:
   - ../../../sources/_shared/2026-10-17-front-delivery-ci-cd-and-cloudflare-terraform.md
   - ../../../sources/frontend/2026-10-17-front-backend-gap-review-and-eslint-cache.md
   - ../../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
+  - ../../../sources/_shared/2026-12-14-cors-and-cookie-from-env.md
 ---
 
 ## TL;DR
@@ -199,7 +200,7 @@ El camino propuesto (Vite antes que Vitest, tests en composables y utils, CI por
 1. **`auth.ts` (store Pinia) hardcodea URLs** — usa `usersApi` pero el store de Keycloak puede quedar desincronizado si cambia el host. Menor riesgo ahora que las instancias están centralizadas.
 2. ~~**Sin axios instance central**~~ — **resuelto** (2026-06-28): instancias dedicadas por servicio + interceptor de silent refresh. Ver [[frontend-architecture]] sección "API consumption pattern".
 3. **Sin tests** — ningún framework configurado.
-4. ~~**CORS abierto**~~ — **resuelto** parcialmente: catalog y properties declaran orígenes explícitos con credenciales (fijos en código). En prod tienen que venir de configuración. El proxy webpack haría las requests same-origin en dev, pero hoy no se usa (gap 11).
+4. ~~**CORS abierto**~~ — **resuelto**: los 4 backends declaran orígenes explícitos con credenciales. Salen de `CORS_ORIGINS` y, si no está, valen `localhost:8080` y `127.0.0.1:8080`, así que en local no hay que configurar nada (2026-12-14). El proxy webpack haría las requests same-origin en dev, pero hoy no se usa (gap 11).
 5. **Backends a mano** — no hay docker-compose service que arranque users/catalog/analytics automáticamente (se corren manualmente desde el devcontainer).
 6. **Firebase residual** — `firebase` aún en deps y usado en `LoginView.loginWithGoogle`. Ver [[adr-firebase-removal]].
 7. **`leaflet` y `@vue-leaflet/vue-leaflet` en devDependencies** — debería ser `dependencies` si se usa en runtime.
