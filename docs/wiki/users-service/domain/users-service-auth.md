@@ -76,7 +76,7 @@ Los endpoints de request (reset / reactivación) siempre responden 202 con mensa
 
 ## Claims
 
-- Un token malformado responde 401, no 500 ([auth.py:61](backend/users-service/src/app/api/deps/auth.py#L61)).
+- Un token malformado responde 401, no 500 ([auth.py:63](backend/users-service/src/app/api/deps/auth.py#L63)).
 - Las cookies de auth llevan `Secure` según `COOKIE_SECURE`, con `false` por defecto ([cookies.py:20](backend/users-service/src/app/api/http/cookies.py#L20), [settings.py:26](backend/users-service/src/app/core/config/settings.py#L26)).
 - El registro crea primero el usuario en Keycloak y usa su UUID como `account_id` ([register_account.py:77-85](backend/users-service/src/app/services/auth/use_cases/register_account.py#L77-L85)).
 - Si la persistencia falla, se intenta borrar el usuario de Keycloak; si ese borrado falla, se encola un `KcCompensationTask` ([register_account.py:98-138](backend/users-service/src/app/services/auth/use_cases/register_account.py#L98-L138)).

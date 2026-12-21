@@ -192,7 +192,7 @@ Ver [[analytics-service-kafka-consumer]] para el detalle.
 ## Claims
 
 - El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/analytics-service/src/app/api/middleware/request_logging.py)).
-- Un token malformado responde 401, no 500 ([auth.py:41](backend/analytics-service/src/app/api/deps/auth.py#L41)).
+- Un token malformado responde 401, no 500 ([auth.py:43](backend/analytics-service/src/app/api/deps/auth.py#L43)).
 - `api/deps/` tiene tres archivos: `auth.py` (JWT), `db.py` (session), `prediction.py` (model + UoW + UC); `__init__.py` vacío.
 - En el path HTTP, `ModelClient` y `AVMModelAdapter` se instancian con `@lru_cache(maxsize=1)` en `api/deps/prediction.py` — singleton por proceso uvicorn ([deps/prediction.py](backend/analytics-service/src/app/api/deps/prediction.py)).
 - En el worker, `ModelClient` y `AVMModelAdapter` se instancian directamente en `ListingWorkerRunner.__init__` — singleton por proceso worker, independiente del anterior ([runner.py](backend/analytics-service/src/app/workers/listing_created/runner.py)).

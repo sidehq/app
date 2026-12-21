@@ -84,7 +84,7 @@ Con JSON en stdout no hace falta cambiar código para recolectar. Cloud Logging 
 - `/v1/health` no deja línea de acceso ([request_logging.py:18](backend/users-service/src/app/api/middleware/request_logging.py#L18)).
 - Una excepción no prevista responde 500 con `code: INTERNAL_ERROR` ([request_logging.py:34](backend/users-service/src/app/api/middleware/request_logging.py#L34)).
 - El nivel de `request_completed` sale del status ([request_logging.py:71](backend/users-service/src/app/api/middleware/request_logging.py#L71)).
-- `get_current_principal` setea `user_id_ctx` ([auth.py:107](backend/users-service/src/app/api/deps/auth.py#L107)).
+- `get_current_principal` setea `user_id_ctx` ([auth.py:109](backend/users-service/src/app/api/deps/auth.py#L109)).
 - properties reenvía `X-Request-ID` a catalog y users ([request_headers.py:4](backend/properties-service/src/app/integrations/request_headers.py#L4)).
 - `add_request_logging` se registra antes que `CORSMiddleware` ([main.py:19](backend/users-service/src/app/main.py#L19)).
 - CORS expone `X-Request-ID` al navegador ([main.py:29](backend/users-service/src/app/main.py#L29)).

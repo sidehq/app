@@ -110,7 +110,7 @@ Todo bajo prefijo `/v1`.
 - El `api_router` incluye `health`, `auth`, `user/account`, `user/profile` y `onboarding` ([api/main.py:3-11](backend/users-service/src/app/api/main.py#L3-L11)).
 - La app monta el router bajo el prefijo `/v1` ([main.py:33](backend/users-service/src/app/main.py#L33)).
 - El servicio crea y borra usuarios en Keycloak vía `KeycloakAdminClient` ([admin_client.py:48-118](backend/users-service/src/app/integrations/identity_provider/keycloak/admin_client.py#L48-L118)).
-- La sesión usa cookies (`access_token`, `refresh_token`); los action tokens usan Bearer header ([auth.py:45](backend/users-service/src/app/api/deps/auth.py#L45), [action_token.py:6-9](backend/users-service/src/app/api/deps/action_token.py#L6-L9)).
+- La sesión usa cookies (`access_token`, `refresh_token`); los action tokens usan Bearer header ([auth.py:46](backend/users-service/src/app/api/deps/auth.py#L46), [action_token.py:6-9](backend/users-service/src/app/api/deps/action_token.py#L6-L9)).
 - El worker de compensación corre in-process vía APScheduler cada 900s ([scheduler.py:19-27](backend/users-service/src/app/core/scheduler.py#L19-L27)).
 - La DB es `postgres:17` plano (`identity_service_db`), sin PostGIS ([docker-compose.yml:19-22](docker-compose.yml#L19-L22)).
 - `POST /v1/users/resolve` es el único endpoint que recibe llamadas de otro microservicio; properties-service lo consume desde su bulk-create worker ([user/account.py](backend/users-service/src/app/api/routes/user/account.py), [users_client.py](backend/properties-service/src/app/integrations/users/users_client.py)).

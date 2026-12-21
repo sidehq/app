@@ -118,7 +118,7 @@ Jerarquía amplia en `core/exceptions/`: `base`, `auth`, `account`, `user`, `ide
 - `account_id` de `accounts` es el UUID generado por Keycloak (se usa como PK) ([register_account.py:77-84](backend/users-service/src/app/services/auth/use_cases/register_account.py#L77-L84)).
 - Hay 9 tablas: accounts, user_profile, company_profile, user_consents, onboarding_completions, user_interest, user_neighborhood_interest, user_property_type_interest, kc_compensation_tasks ([models/](backend/users-service/src/app/models)).
 - `user_neighborhood_interest.interest_rank` está acotado a 1-5 por `CheckConstraint` ([interests.py:65](backend/users-service/src/app/models/interests.py#L65)).
-- El `Principal` lleva `scope` y `roles` extraídos de `claims.scope`/`claims.realm_access.roles` ([auth.py:94-102](backend/users-service/src/app/api/deps/auth.py#L94-L102)).
+- El `Principal` lleva `scope` y `roles` extraídos de `claims.scope`/`claims.realm_access.roles` ([auth.py:96-104](backend/users-service/src/app/api/deps/auth.py#L96-L104)).
 - `ADMIN_ROLE` (default `"admin"`) vive en `core/config/settings.py`, mismo nombre y default que en `catalog-service`/`properties-service`.
 - Hay dos clientes Keycloak: `KeycloakAdminClient` (admin secret) y `KeycloakAuthClient` (auth client secret) ([admin_client.py:18-46](backend/users-service/src/app/integrations/identity_provider/keycloak/admin_client.py#L18-L46), [auth_client.py:15-43](backend/users-service/src/app/integrations/identity_provider/keycloak/auth_client.py#L15-L43)).
 - El scheduler se inicia en el lifespan de la app y se apaga al cerrar ([scheduler.py:11-33](backend/users-service/src/app/core/scheduler.py#L11-L33)).
