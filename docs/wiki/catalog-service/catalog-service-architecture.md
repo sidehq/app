@@ -12,7 +12,7 @@ related:
   - "[[adr-isochrone-ors-h3]]"
   - "[[adr-geospatial-feature-engineering]]"
   - "[[backend-logging]]"
-sources: [../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../sources/catalog-service/2026-10-04-admin-neighborhoods-read-endpoints.md, ../../sources/frontend/2026-10-04-admin-neighborhoods-tab.md, ../../sources/catalog-service/2026-10-14-admin-pagination-standard.md, ../../sources/_shared/2026-12-14-backend-structured-logging.md]
+sources: [../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../sources/catalog-service/2026-10-04-admin-neighborhoods-read-endpoints.md, ../../sources/frontend/2026-10-04-admin-neighborhoods-tab.md, ../../sources/catalog-service/2026-10-14-admin-pagination-standard.md, ../../sources/_shared/2026-12-14-backend-structured-logging.md, ../../sources/_shared/2026-12-14-cors-and-cookie-from-env.md, ../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md]
 ---
 
 ## TL;DR
@@ -161,14 +161,14 @@ Migraciones Alembic en `src/app/migrations/versions/` — 2 migraciones aplicada
 
 Patrón **distinto al de analytics-service**:
 
-- **JWT viene en COOKIE** `access_token`, no en `Authorization` header — ver [auth.py:45-47](backend/catalog-service/src/app/api/deps/auth.py#L45-L47).
+- **JWT viene en COOKIE** `access_token`, no en `Authorization` header — ver [auth.py:46-48](backend/catalog-service/src/app/api/deps/auth.py#L46-L48).
 - **Validación vía JWKS dinámica**: `PyJWKClient(settings.KC_JWKS_URL)` se inicializa al import del módulo (líneas top-level); cada request fetches signing key (cacheado por la librería).
 - **Algoritmo**: RS256. Valida `audience` (`OIDC_AUDIENCE`) e `issuer` (`KC_ISSUER`).
 - **`Principal`** se construye con `sub` (UUID), `email`, `email_verified`, `roles` (extraídos de `realm_access.roles`).
 - Se cachea en `request.state.principal` para no re-validar dentro del mismo request.
 - `require_admin` chequea `settings.ADMIN_ROLE in principal.roles` (default `"admin"`).
 
-Errores: `UnauthorizedError` (HTTP 401) y `ForbiddenError` (HTTP 403), ambos extends `BaseError`.
+Errores: `UnauthorizedError` (HTTP 401) y `ForbiddenError` (HTTP 403), ambos extends `BaseError`. Un token malformado también es 401: `get_signing_key_from_jwt` lee el `kid` y lanza `DecodeError`, que se atrapa como `InvalidTokenError` (2026-12-14).
 
 > **Nota cross-service**: la divergencia cookie-vs-header debería conciliarse a futuro. analytics-service y catalog-service usan patrones diferentes hoy. Ver `[[adr-auth-keycloak-jwt]]`.
 
@@ -208,17 +208,19 @@ Familias en `core/exceptions/`:
 
 ## Middleware
 
-- **CORSMiddleware** con `allow_origins=["*"]` — más permisivo que analytics, anticipando que el frontend Vue llama directo.
+- **CORSMiddleware** con los orígenes de `CORS_ORIGINS`, separados por comas; si no está, `localhost:8080` y `127.0.0.1:8080`. Igual en los 4 servicios.
 - **request_logging** — `request_id`, una línea JSON por request y el 500 de las excepciones no previstas. Ver [[backend-logging]].
 
 ## Claims
 
 - El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/catalog-service/src/app/api/middleware/request_logging.py)).
+- Un token malformado responde 401, no 500 ([auth.py:59](backend/catalog-service/src/app/api/deps/auth.py#L59)).
+- Los orígenes CORS salen de `CORS_ORIGINS`, con los de local por defecto ([settings.py:40](backend/catalog-service/src/app/core/config/settings.py#L40)).
 - El layout sigue el hex pattern del backend con 3 dominios paralelos: `catalog_admin`, `geo_catalog`, `geo_resolution` ([services/](backend/catalog-service/src/app/services)).
 - `services/shared/` aloja el `CachePort` y `RedisCacheAdapter` reutilizados por los 3 dominios ([shared/adapters/redis_cache_adapter.py](backend/catalog-service/src/app/services/shared/adapters/redis_cache_adapter.py)).
-- Auth lee el JWT desde la **cookie** `access_token`, no del header `Authorization` ([auth.py:45](backend/catalog-service/src/app/api/deps/auth.py#L45)).
-- `PyJWKClient(settings.KC_JWKS_URL)` se inicializa **al import** del módulo `auth.py`, no por request ([auth.py:37](backend/catalog-service/src/app/api/deps/auth.py#L37)).
-- `require_admin` chequea `settings.ADMIN_ROLE in principal.roles` con `roles` extraídos de `realm_access.roles` del JWT ([auth.py:87-103](backend/catalog-service/src/app/api/deps/auth.py#L87-L103)).
+- Auth lee el JWT desde la **cookie** `access_token`, no del header `Authorization` ([auth.py:46](backend/catalog-service/src/app/api/deps/auth.py#L46)).
+- `PyJWKClient(settings.KC_JWKS_URL)` se inicializa **al import** del módulo `auth.py`, no por request ([auth.py:38](backend/catalog-service/src/app/api/deps/auth.py#L38)).
+- `require_admin` chequea `settings.ADMIN_ROLE in principal.roles` con `roles` extraídos de `realm_access.roles` del JWT ([auth.py:90-106](backend/catalog-service/src/app/api/deps/auth.py#L90-L106)).
 - `ResolveNeighborhoodUseCase` hace forward geocode con cache de 30 días (`CACHE_TTL_ENTITY_SECONDS`) en Redis antes de llamar Mapbox ([resolve_neighborhood.py:56-81](backend/catalog-service/src/app/services/geo_resolution/use_cases/resolve_neighborhood.py#L56-L81)).
 - `ResolvePoiUseCase` usa Redis `set_nx` como lock distribuido con TTL `POI_LOCK_TTL_SECONDS` (30s) para evitar fetches concurrentes a la misma zona ([resolve_poi.py:68-74](backend/catalog-service/src/app/services/geo_resolution/use_cases/resolve_poi.py#L68-L74)).
 - El POI fetch appendea el `h3_index` al array `h3_cells` del neighborhood después de persistir POIs — esa es la mecánica lazy-fill ([resolve_poi.py:150-156](backend/catalog-service/src/app/services/geo_resolution/use_cases/resolve_poi.py#L150-L156)).

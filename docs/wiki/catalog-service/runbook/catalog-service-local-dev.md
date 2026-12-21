@@ -209,7 +209,7 @@ docker logs $(docker ps -qf name=keycloak) -f
 
 - `catalog-ms-db` y `properties-ms-db` se construyen desde la imagen propia `infra/postgis` (`postgres:17` + `postgresql-17-postgis-3`), y su `init.sql` crea la extension al inicializar la base ([infra/postgis/Dockerfile](infra/postgis/Dockerfile), [docker-compose.yml](docker-compose.yml)).
 - El servicio lee la connection string desde `DATABASE_CATALOG_URL` (no `DATABASE_URL`) ([core/config/settings.py:8](backend/catalog-service/src/app/core/config/settings.py#L8)).
-- Auth lee JWT desde la cookie `access_token`, no del header `Authorization` ([api/deps/auth.py:45](backend/catalog-service/src/app/api/deps/auth.py#L45)).
+- Auth lee JWT desde la cookie `access_token`, no del header `Authorization` ([api/deps/auth.py:46](backend/catalog-service/src/app/api/deps/auth.py#L46)).
 - El `.env.example` del servicio declara `DATABASE_URL`, `REDIS_URL` y `ORS_URL`; sigue faltando `DATABASE_CATALOG_URL`, Keycloak, `ADMIN_ROLE` y `MAPBOX_API_KEY` ([backend/catalog-service/.env.example](backend/catalog-service/.env.example)).
 - 2 migraciones Alembic disponibles al 2026-05-21 (catálogo geo + POIs) ([backend/catalog-service/src/app/migrations/versions/](backend/catalog-service/src/app/migrations/versions/)).
 - No hay script de seed automatizado — el catálogo se carga vía bulk endpoints manualmente.

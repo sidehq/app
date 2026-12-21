@@ -1,7 +1,7 @@
 ---
 title: ADR-0011 — Cluster sin estado para la demo pública; datos en Neon y R2, Redis efímero adentro
 status: draft
-last-verified: 2026-12-13
+last-verified: 2026-12-14
 owners: [_shared]
 related:
   - "[[project-roadmap-2026]]"
@@ -89,7 +89,7 @@ INTERNET → CLOUDFLARE (DNS · CDN · WAF · DDoS · rate limit)
 
 - ✅ El cluster es desechable: el día 91 Argo despliega en otro destino (VPS, Oracle, local) con las mismas connection strings.
 - ✅ Se conserva el aislamiento de hoy, con una base por servicio.
-- ❌ **El cómputo gratis de Neon se suspende a los 5 minutos sin uso.** La primera request tarda más y las conexiones del pool mueren. Hace falta `pool_pre_ping` en el engine de SQLAlchemy de cada servicio; hoy ninguno lo usa.
+- ❌ **El cómputo gratis de Neon se suspende a los 5 minutos sin uso.** La primera request tarda más y las conexiones del pool mueren. Hace falta `pool_pre_ping` en el engine de SQLAlchemy de cada servicio; los 4 lo usan desde el 2026-12-14.
 - ❌ La latencia entre GKE y Neon depende de la región. Hay que elegir las dos en la misma ciudad, porque viven en nubes distintas.
 - ❌ **El plan Free de Neon da 5 GB de egress por proyecto al mes y, al pasarse, suspende el cómputo** hasta el siguiente ciclo (no cobra excedente; los planes pagos dan 500 GB y cobran $0.10/GB después, según la doc de Neon de 2026). Solo cuenta lo que sale de Neon: la navegación de la demo entra con margen, pero un `pg_dump`, un reproceso o un job que recorra tablas puede tumbar la base de un servicio.
 - ❌ **En el plan Free la base queda abierta a internet**, protegida solo por contraseña y TLS. IP Allow (por IP/CIDR, no por dominio) es del plan Scale según la doc actual, y para usarlo GKE necesitaría Cloud NAT con IP estática; PrivateLink solo sirve desde AWS. Mitigación en Free: un rol por servicio con mínimos privilegios, contraseñas aleatorias en Secrets de Kubernetes, `sslmode=require` y nunca el rol owner desde las apps.
@@ -113,5 +113,5 @@ El proyecto es un side para mostrar y discutir infra; esta lista es la respuesta
 
 ## Claims
 
-- Ningún servicio del backend configura `pool_pre_ping` en su engine de SQLAlchemy ([backend/](backend)).
+- Los 4 servicios del backend configuran `pool_pre_ping` en su engine de SQLAlchemy ([catalog db.py:11](backend/catalog-service/src/app/api/deps/db.py#L11)).
 - `build_public_url` arma la URL pública como `{base_url}/{bucket}/{key}` ([url_builder.py:15](backend/users-service/src/app/services/shared/helpers/url_builder.py#L15)).
