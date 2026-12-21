@@ -57,12 +57,12 @@ class ResolvePoiUseCase:
         neighborhood_id: uuid.UUID,
     ) -> None:
         h3_index = h3.latlng_to_cell(lat, lon, res=settings.H3_RESOLUTION)
-        logger.info("resolve_poi_start", extra={"extra": {"h3_index": h3_index, "lat": lat, "lon": lon}})
+        logger.info("resolve_poi_start", extra={"h3_index": h3_index, "lat": lat, "lon": lon})
 
         cache_key = cache_key_fetch_zone(h3_index=h3_index)
         cached = await self.cache_client.get(key=cache_key)
         if cached:
-            logger.info("resolve_poi_cache_hit", extra={"extra": {"h3_index": h3_index}})
+            logger.info("resolve_poi_cache_hit", extra={"h3_index": h3_index})
             return
 
         lock_key = lock_key_fetch_zone(h3_index=h3_index)
@@ -70,7 +70,7 @@ class ResolvePoiUseCase:
             key=lock_key, value="1", ttl=LOCK_TTL_SECONDS,
         )
         if not acquired:
-            logger.info("resolve_poi_lock_busy", extra={"extra": {"h3_index": h3_index}})
+            logger.info("resolve_poi_lock_busy", extra={"h3_index": h3_index})
             return
 
         try:
@@ -83,7 +83,7 @@ class ResolvePoiUseCase:
                 remaining = int((fresh_until - datetime.now(timezone.utc)).total_seconds())
 
                 if remaining > 0:
-                    logger.info("resolve_poi_fresh", extra={"extra": {"h3_index": h3_index, "remaining_s": remaining}})
+                    logger.info("resolve_poi_fresh", extra={"h3_index": h3_index, "remaining_s": remaining})
                     await self._set_cache(key=cache_key, ttl=remaining)
                     return
 
@@ -96,7 +96,7 @@ class ResolvePoiUseCase:
                     )
                     return
 
-                logger.info("resolve_poi_stale", extra={"extra": {"h3_index": h3_index}})
+                logger.info("resolve_poi_stale", extra={"h3_index": h3_index})
                 fetched_zone.is_stale = True
                 await self.uow.commit()
                 return
@@ -124,14 +124,14 @@ class ResolvePoiUseCase:
         ) -> None:
 
         bbox = self._h3_to_bbox(h3_index)
-        logger.info("resolve_poi_fetching", extra={"extra": {"h3_index": h3_index, "bbox": bbox}})
+        logger.info("resolve_poi_fetching", extra={"h3_index": h3_index, "bbox": bbox})
         pois = await self.poi_provider.get_pois_by_bbox(
             bbox=bbox,
             locality_id=locality_id,
             neighborhood_id=neighborhood_id,
             h3_index=h3_index,
         )
-        logger.info("resolve_poi_fetched", extra={"extra": {"h3_index": h3_index, "poi_count": len(pois)}})
+        logger.info("resolve_poi_fetched", extra={"h3_index": h3_index, "poi_count": len(pois)})
 
         await run_in_threadpool(partial(self.uow.pois.add_many, pois=pois))
 
@@ -156,7 +156,7 @@ class ResolvePoiUseCase:
         )
 
         await self.uow.commit()
-        logger.info("resolve_poi_persisted", extra={"extra": {"h3_index": h3_index, "poi_count": len(pois)}})
+        logger.info("resolve_poi_persisted", extra={"h3_index": h3_index, "poi_count": len(pois)})
         await self._set_cache(key=cache_key, ttl=STALE_THRESHOLD_DAYS * 86400)
 
     async def _set_cache(self, *, key: str, ttl: int) -> None:

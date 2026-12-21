@@ -1,12 +1,16 @@
 import secrets
 
 from app.core.config.settings import settings
+from app.core.logging.logger import get_logger
+from app.core.logging.utils import email_hash
 from app.services.auth.ports.unit_of_work import AuthUnitOfWork
 from app.services.auth.services.reset_password_mailer import ResetPasswordMailer
 from app.services.shared.helpers.security import hash_token
 from app.services.shared.helpers.url_builder import build_redirect_url
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_keys import reset_password_cache_key
+
+logger = get_logger(__name__)
 
 
 class RequestResetPasswordUseCase:
@@ -29,6 +33,7 @@ class RequestResetPasswordUseCase:
         )
 
         if not account or not account.is_active:
+            logger.info("password_reset_request_ignored", extra={"email_hash": email_hash(normalized_email)})
             return
 
         token = secrets.token_urlsafe(32)
@@ -58,3 +63,4 @@ class RequestResetPasswordUseCase:
             name=display_name,
             redirect_url=redirect_url,
         )
+        logger.info("password_reset_requested", extra={"account_id": str(account.account_id)})

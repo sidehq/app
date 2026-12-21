@@ -71,7 +71,7 @@ class OrsRoutingClient:
         except httpx.TimeoutException as exc:
             logger.error(
                 "ors_timeout",
-                extra={"extra": {"profiles": profiles, "reason": str(exc)}},
+                extra={"profiles": profiles, "reason": str(exc)},
             )
             raise GeoResolutionUnavailableError(
                 cause=exc,
@@ -81,7 +81,7 @@ class OrsRoutingClient:
         except httpx.ConnectError as exc:
             logger.error(
                 "ors_unreachable",
-                extra={"extra": {"profiles": profiles, "reason": str(exc)}},
+                extra={"profiles": profiles, "reason": str(exc)},
             )
             raise GeoResolutionUnavailableError(
                 cause=exc,
@@ -91,7 +91,7 @@ class OrsRoutingClient:
         except Exception as exc:
             logger.error(
                 "ors_unexpected_error",
-                extra={"extra": {"profiles": profiles, "reason": str(exc)}},
+                extra={"profiles": profiles, "reason": str(exc)},
             )
             raise GeoResolutionUnavailableError(
                 cause=exc,

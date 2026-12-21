@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -60,16 +62,16 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(BaseError)
     async def base_error_handler(request: Request, exc: BaseError):
         http_status = ERROR_CODE_TO_HTTP_STATUS.get(exc.code, _DEFAULT_STATUS)
-        logger.warning(
+        logger.log(
+            logging.ERROR if http_status >= 500 else logging.WARNING,
             "business_error",
             extra={
-                "extra": {
-                    "error_code": exc.code,
-                    "http_status": http_status,
-                    "path": request.url.path,
-                    "context": exc.context,
-                }
+                "error_code": exc.code,
+                "http_status": http_status,
+                "path": request.url.path,
+                "context": exc.context,
             },
+            exc_info=exc if http_status >= 500 else None,
         )
         return JSONResponse(
             status_code=http_status,

@@ -1,7 +1,7 @@
 ---
 title: Dev workflow — reglas de trabajo del monorepo
 status: stable
-last-verified: 2026-12-13
+last-verified: 2026-12-14
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -9,6 +9,7 @@ related:
   - "[[local-bootstrap]]"
   - "[[adr-seaweedfs-dev-object-storage]]"
   - "[[gitops-repo]]"
+  - "[[backend-logging]]"
 sources:
   - ../../sources/_shared/2026-05-23-repo-tooling-claude-md-precommit.md
   - ../../sources/_shared/2026-10-05-stacked-prs-and-roadmap.md
@@ -26,6 +27,7 @@ sources:
   - ../../sources/_shared/2026-12-08-ci-manual-rebuild-and-ghcr-credentials-removal.md
   - ../../sources/_shared/2026-12-08-bump-infra-image-component.md
   - ../../sources/frontend/2026-12-13-front-ci-vitest-and-pages-deploy.md
+  - ../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md
 ---
 
 ## TL;DR
@@ -138,7 +140,7 @@ Un **harness** es el conjunto de controles que rodean el trabajo para que un err
 | Pre-commit | En cada commit (desde el devcontainer) | Wiki staleness | No (solo avisa) | `.pre-commit-config.yaml` |
 | CI backend | En cada PR (`opened`, `synchronize`, `reopened`) y en cada push a `main` (o sea, cada merge). También a mano (`workflow_dispatch`) | `changes` detecta los servicios tocados; por cada uno, el reusable corre `lint` (ruff 0.17.1 sobre todo el servicio) y `test` (Python 3.10, `uv sync --locked`, `pytest tests/unit`); `back-ci-ok` resume. Solo en `main`, `build_push` publica la imagen de cada servicio en GHCR | Cuando la protección de rama exija `back-ci-ok` (aún no configurada) | `.github/workflows/backend-ci.yml` → `_backend-lint-unit-tests.yml` y `_backend-build-push-image.yml` |
 | CI frontend | En cada PR y en cada push a `main`, si cambió `frontend/**` o el workflow. También a mano | `npm ci --ignore-scripts`, `lint:check`, `typecheck`, `test` (Vitest) y `build` en Node 24; `front-ci-ok` resume. Solo en `main`, `cloudflare_push` deploya a Pages | Cuando la protección de rama exija `front-ci-ok` (aún no configurada) | `.github/workflows/frontend.yml` |
-| SonarQube Cloud (plan free) | En cada PR (app de GitHub, análisis automático) | Quality Gate sobre el código nuevo; sin cobertura, porque el análisis automático no la recibe | No: check "SonarCloud Code Analysis" consultivo | Configuración en SonarQube Cloud; no hay `sonar-project.properties` |
+| SonarQube Cloud (plan free) | En cada PR (app de GitHub, análisis automático) | Quality Gate sobre el código nuevo; sin cobertura, porque el análisis automático no la recibe | No: check "SonarCloud Code Analysis" consultivo | Configuración en SonarQube Cloud; no hay `sonar-project.properties`. `.sonarcloud.properties` (2026-12-14) solo saca de la detección de duplicados las copias del logger ([[backend-logging]]) |
 
 Detalles del hook `Stop`:
 - Guarda en `.claude/.cache/` (ignorado por git) la huella de los cambios de `frontend/src`; si no cambió desde la última corrida verde, no repite vue-tsc (~6 s).
@@ -151,6 +153,8 @@ Si el devcontainer está apagado, los dos hooks avisan y no bloquean: nunca caen
 **Saltarlo en una emergencia:** `/hooks` en Claude Code para desactivarlos en la sesión, o `"disableAllHooks": true` en `.claude/settings.local.json` (personal, no se commitea).
 
 **CI backend (2026-10-16).** El reusable recibe `path` (un servicio por llamada) y `python-version` (por defecto `3.10`, la de los Dockerfiles). GitHub solo acepta reusables directamente en `.github/workflows/`, sin subcarpetas; el prefijo `_` los distingue de los callers. Las deps de test de los 4 servicios viven en `[dependency-groups] dev`: `uv sync` las instala y el `--no-dev` de los Dockerfiles las deja fuera de la imagen. Los unit tests pasan en entorno limpio y el lint está en verde.
+
+**El devcontainer tiene las variables de las bases y CI no (2026-12-14).** Un test que importa un módulo que lee env al importarse (`app.main`, el engine de SQLAlchemy) pasa en local y en CI corta la colección. Esas variables van con valores ficticios en `tests/unit/conftest.py` vía `os.environ.setdefault`, como hacen users, catalog y analytics. Para reproducir CI desde el devcontainer: `env -i PATH=$PATH HOME=$HOME $(which uv) run pytest tests/unit`.
 
 **Config de ruff (2026-10-16).** `ruff==0.17.1` está fijado en el grupo `dev` de cada servicio, así que `uv run ruff check .` coincide con el CI. La config es común en `backend/ruff.toml`: analytics, properties y users la toman por descubrimiento, y catalog la extiende (`extend = "../ruff.toml"`) y conserva su `E712`. Lleva:
 - `target-version = "py310"` y `known-first-party = ["app"]`: con la config en `backend/`, ruff ya no lee el `requires-python` de cada servicio y deja de reconocer `app` como código propio;
@@ -200,6 +204,8 @@ Los tests viven en `frontend/tests/unit/` con su propio `vitest.config.mts` (ali
 
 ## Claims
 
+- Los `tests/unit/conftest.py` de catalog y analytics le dan una URL de base ficticia al engine, que se crea al importar ([catalog conftest.py](backend/catalog-service/tests/unit/conftest.py), [analytics conftest.py](backend/analytics-service/tests/unit/conftest.py)).
+- `.sonarcloud.properties` define `sonar.cpd.exclusions` para las copias del logging ([.sonarcloud.properties](.sonarcloud.properties)).
 - `make bootstrap` baja de R2 los artefactos que no viven en git (~85 MB: el .pbf de Bogota, los dumps de seed y el modelo AVM) y `make up` levanta los 17 servicios activos del compose, que hoy son solo infra ([Makefile](Makefile), [docker-compose.yml](docker-compose.yml)).
 - Los one-shots activos (`minio-init`, `keycloak-init`, `topic-init`, `mlflow-init`) son idempotentes y corren en cada `up`; ninguno pisa datos existentes. `seed-db` y `seed-dev-user` estan comentados ([docker-compose.yml](docker-compose.yml)).
 - `.env.local` lleva solo siete valores; el resto de la config de dev esta versionada en `backend/<servicio>/.env.dev` ([.env.local.example](.env.local.example)).

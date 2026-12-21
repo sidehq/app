@@ -1,7 +1,7 @@
 ---
 title: Bulk-create worker — streaming CSV desde MinIO (properties-service)
 status: stable
-last-verified: 2026-08-24
+last-verified: 2026-12-14
 owners: [properties-service]
 related:
   - "[[properties-service]]"
@@ -11,6 +11,7 @@ related:
   - "[[adr-bulk-idempotent-external-id]]"
   - "[[adr-image-upload-presigned-batch]]"
   - "[[open-items]]"
+  - "[[backend-logging]]"
 sources:
   - ../../../sources/properties-service/2026-07-19-bulk-create-worker-streaming-csv.md
   - ../../../sources/properties-service/2026-07-22-bulk-create-properties-refactor.md
@@ -20,6 +21,7 @@ sources:
   - ../../../sources/properties-service/2026-08-01-bulk-import-pending-verification.md
   - ../../../sources/properties-service/2026-08-24-bulk-jobs-listing-endpoint.md
   - ../../../sources/_shared/2026-09-07-entorno-dev-migrable.md
+  - ../../../sources/_shared/2026-12-14-backend-structured-logging.md
 ---
 
 ## TL;DR
@@ -191,7 +193,7 @@ Quedan dos consecuencias abiertas, registradas en [[open-items]]: las filas impo
 - `finalize_job` persiste `inserted` en la fila de `bulk_jobs`, y `mark_job_failed` no lo toca ([job_status.py](backend/properties-service/src/app/workers/helpers/persistence/job_status.py)).
 - `BulkJobStatusResponse` expone `inserted`; `inserted + len(errors)` es el total que leyó la corrida ([admin_schemas.py](backend/properties-service/src/app/services/admin/schemas/admin_schemas.py)).
 - `StorageClient.get_object_body` envuelve `get_object` de boto3 y traduce los errores; `MinioStorageAdapter.chunk_file` la llama en vez de dereferenciar el cliente interno ([storage.py](backend/properties-service/src/app/integrations/storage/minio/storage.py)).
-- `setup_logging` usa un `JsonLogFormatter` que renderiza los campos de `extra=`; el formato anterior los descartaba ([logger.py](backend/properties-service/src/app/core/logging/logger.py)).
+- `setup_logging` usa el `JsonLogFormatter` común, que escribe los campos de `extra=` en primer nivel ([formatter.py](backend/properties-service/src/app/core/logging/formatter.py), [[backend-logging]]).
 - `persist_chunk` llama `uow.release_savepoint()` tras cada inserción exitosa del fallback fila-por-fila ([property_writer.py](backend/properties-service/src/app/workers/helpers/persistence/property_writer.py)).
 - `AdminUnitOfWork` expone `release_savepoint()` y `SqlAdminUnitOfWork` la implementa con `self._savepoint.commit()` ([unit_of_work.py](backend/properties-service/src/app/services/admin/ports/unit_of_work.py), [sql_unit_of_work.py](backend/properties-service/src/app/services/admin/adapters/sql_unit_of_work.py)).
 - `finalize_job` setea `status=completed` + `errors` serializados + `confirmed_at`; `mark_job_failed` setea `status=failed` sin `confirmed_at` y sin tocar `errors` ([job_status.py](backend/properties-service/src/app/workers/helpers/persistence/job_status.py)).

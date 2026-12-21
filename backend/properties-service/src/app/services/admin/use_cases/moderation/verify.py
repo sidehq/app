@@ -8,6 +8,7 @@ from app.core.exceptions.listing import (
     PropertyNotFoundError,
     SetVisibilityError,
 )
+from app.core.logging.logger import get_logger
 from app.models.listing import VerificationStatus
 from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
@@ -19,6 +20,9 @@ from app.services.shared.helpers.cache_keys import (
 )
 from app.services.shared.helpers.status_transitions import VERIFICATION_TRANSITIONS
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
+
 
 # Estados en los que la verificación quedó resuelta por un admin concreto.
 _RESOLVED_STATES = (VerificationStatus.verified, VerificationStatus.rejected)
@@ -70,6 +74,11 @@ class VerifyPropertyUseCase:
         except Exception as exc:
             await self.uow.rollback()
             raise SetVisibilityError(cause=exc, context={"property_id": str(property_id)}) from exc
+
+        logger.info(
+            "property_verification_moderated",
+            extra={"property_id": str(property_id), "verification_status": request.verification_status},
+        )
 
         try:
             await self.cache.delete(key=[

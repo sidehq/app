@@ -5,6 +5,7 @@ import httpx
 
 from app.integrations.catalog.error_mapper import map_response_error
 from app.integrations.catalog.exceptions import CatalogClientError
+from app.integrations.request_headers import request_id_headers
 
 
 class CatalogClient:
@@ -17,7 +18,7 @@ class CatalogClient:
     async def get_neighborhood(self, *, neighborhood_id: uuid.UUID) -> dict:
         url = f"{self.base_url}/v1/neighborhoods/by-id"
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
+            async with httpx.AsyncClient(timeout=self.timeout, headers=request_id_headers()) as client:
                 response = await client.get(url, params={"neighborhood_id": neighborhood_id})
 
             map_response_error(response)
@@ -39,7 +40,7 @@ class CatalogClient:
         try:
             # catalog expects BulkResolveLocationsRequest, i.e. the list wrapped
             # under `points` — a bare array is rejected with 422
-            async with httpx.AsyncClient(timeout=30.0) as client:
+            async with httpx.AsyncClient(timeout=30.0, headers=request_id_headers()) as client:
                 response = await client.post(url, json={"points": points})
 
             map_response_error(response)

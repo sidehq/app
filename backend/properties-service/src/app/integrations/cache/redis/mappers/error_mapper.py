@@ -27,11 +27,9 @@ def log_cache_error(
         logger.warning(
             "cache_connection_failed",
             extra={
-                "extra": {
-                    "operation": operation,
-                    "key": key,
-                    "reason": exc.__class__.__name__,
-                }
+                "operation": operation,
+                "key": key,
+                "reason": exc.__class__.__name__,
             },
         )
         return
@@ -40,12 +38,10 @@ def log_cache_error(
         logger.error(
             "cache_operation_invalid",
             extra={
-                "extra": {
-                    "operation": operation,
-                    "key": key,
-                    "payload_type": payload_type,
-                    "reason": exc.__class__.__name__,
-                }
+                "operation": operation,
+                "key": key,
+                "payload_type": payload_type,
+                "reason": exc.__class__.__name__,
             },
             exc_info=exc,
         )
@@ -55,11 +51,9 @@ def log_cache_error(
         logger.error(
             "cache_unexpected_error",
             extra={
-                "extra": {
-                    "operation": operation,
-                    "key": key,
-                    "reason": exc.__class__.__name__,
-                }
+                "operation": operation,
+                "key": key,
+                "reason": exc.__class__.__name__,
             },
             exc_info=exc,
         )
@@ -68,10 +62,8 @@ def log_cache_error(
     logger.exception(
         "cache_unknown_error",
         extra={
-            "extra": {
-                "operation": operation,
-                "key": key,
-                "reason": exc.__class__.__name__,
-            }
+            "operation": operation,
+            "key": key,
+            "reason": exc.__class__.__name__,
         },
     )

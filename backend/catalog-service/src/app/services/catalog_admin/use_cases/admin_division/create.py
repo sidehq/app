@@ -3,6 +3,7 @@ from functools import partial
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
+from app.core.logging.logger import get_logger
 from app.models.location import AdminDivision
 from app.services.catalog_admin.helpers.db_error_translator import translate_db_error
 from app.services.catalog_admin.ports.unit_of_work import CatalogAdminUnitOfWork
@@ -12,6 +13,8 @@ from app.services.catalog_admin.schemas.admin_division import (
 )
 from app.services.shared.helpers.cache_keys import cache_key_admin_division
 from app.services.shared.ports.cache import CachePort
+
+logger = get_logger(__name__)
 
 
 class CreateAdminDivisionUseCase:
@@ -31,6 +34,8 @@ class CreateAdminDivisionUseCase:
             await self.uow.rollback()
             raise translate_db_error(exc) from exc
 
+        logger.info("admin_division_created", extra={"admin_division_id": str(admin_division.id)})
+
         try:
             await self.cache_client.set_json(
                 key=cache_key_admin_division(admin_division_id=admin_division.id),
@@ -38,6 +43,6 @@ class CreateAdminDivisionUseCase:
                 ttl=settings.CACHE_TTL_ENTITY_SECONDS,
             )
         except Exception:
-            pass
+            logger.warning("catalog_cache_refresh_failed", extra={"admin_division_id": str(admin_division.id)}, exc_info=True)
 
         return AdminDivisionResponse.model_validate(admin_division)

@@ -16,6 +16,6 @@ class AccountEmailAvailabilityPolicy:
         if existing_account:
             logger.info(
                 "register_email_already_exists",
-                extra={"extra": {"email_hash": email_h}},
+                extra={"email_hash": email_h},
             )
             raise EmailAlreadyRegisteredError(email=email)

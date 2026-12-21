@@ -20,12 +20,10 @@ class ResolveAccountsBulkUseCase:
         logger.info(
             "resolve_accounts_bulk",
             extra={
-                "extra": {
-                    "requested": len(emails),
-                    "resolved": len(resolved),
-                    "unmatched": len(emails) - len(resolved),
-                    "elapsed_s": round(time.monotonic() - started, 3),
-                }
+                "requested": len(emails),
+                "resolved": len(resolved),
+                "unmatched": len(emails) - len(resolved),
+                "elapsed_s": round(time.monotonic() - started, 3),
             },
         )
         return resolved
