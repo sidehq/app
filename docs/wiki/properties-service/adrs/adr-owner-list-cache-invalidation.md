@@ -1,7 +1,7 @@
 ---
 title: ADR-0006 — Invalidación por prefijo del cache de la vitrina pública (offset en la key)
 status: stable
-last-verified: 2026-07-13
+last-verified: 2026-12-28
 owners: [properties-service]
 related:
   - "[[properties-service-listing]]"
@@ -25,7 +25,7 @@ La vitrina pública de un publicante (`GET /v1/properties/users/{user_id}`, `Get
 
 - **Offset a nivel query, una entrada de cache por página**: key `properties:user:{id}:public:{offset}` (helper `public_user_properties(user_id, offset)`). Sin el offset en la key, la página 2 devolvería la data cacheada de la página 1.
 - **Se cachea también el resultado vacío** (`if cached is not None`, no `if cached`) para evitar cache penetration de usuarios sin listings — `[]` es un hit válido.
-- **Invalidación por prefijo**: `delete_pattern(properties:user:{id}:public:*)` borra **todas** las páginas del dueño y deja que se re-cacheen on-demand. `delete_pattern` usa `SCAN` iterativo (no `KEYS`, que bloquea Redis) + `DEL`, expuesto en `CacheClient` → `CachePort` → `RedisCacheAdapter`.
+- **Invalidación por prefijo**: `delete_pattern(properties:user:{id}:public:*)` borra **todas** las páginas del dueño y deja que se re-cacheen on-demand. `delete_pattern` usa `SCAN` iterativo (no `KEYS`, que bloquea Redis) + `DEL`, expuesto en `RedisCache` → `CachePort` → `RedisCacheAdapter`.
 - **Por qué prefijo y no key exacta**: con paginación por offset, un cambio de membresía corre la posición de **todas** las propiedades siguientes → desalinea todas las páginas, no solo la que contiene la propiedad afectada. Y no se trackea en qué offset cayó cada una. Borrar el prefijo completo es lo correcto, no solo lo cómodo.
 
 ## Alternativas descartadas
@@ -46,6 +46,6 @@ La vitrina pública de un publicante (`GET /v1/properties/users/{user_id}`, `Get
 
 - La cache key de la vitrina pública incluye el offset: `properties:user:{id}:public:{offset}` ([cache_keys.py](backend/properties-service/src/app/services/shared/helpers/cache_keys.py)).
 - `GetPublicUserPropertiesUseCase` cachea también el resultado vacío y lo trata como hit con `if cached is not None` ([get_public_user_properties.py](backend/properties-service/src/app/services/listing/use_cases/property_core/get_public_user_properties.py)).
-- `CacheClient.delete_pattern` usa `scan_iter` + `delete(*keys)` con guard de lista vacía, degradando a no-op si Redis falla ([cache.py](backend/properties-service/src/app/integrations/cache/redis/cache.py)).
-- `delete_pattern` está expuesto en el port `CachePort` y el adapter `RedisCacheAdapter` ([cache.py](backend/properties-service/src/app/services/shared/ports/cache.py), [redis_cache_adapter.py](backend/properties-service/src/app/services/shared/adapters/redis_cache_adapter.py)).
+- `RedisCache.delete_pattern` usa `scan_iter` + `delete(*keys)` con guard de lista vacía, degradando a no-op si Redis falla ([redis_cache.py](backend/shared/_lib/src/backend_common/cache/redis_cache.py)).
+- `delete_pattern` está expuesto en el port `CachePort` y en `RedisCache` ([cache.py](backend/properties-service/src/app/services/shared/ports/cache.py), [redis_cache.py](backend/shared/_lib/src/backend_common/cache/redis_cache.py)).
 - 8 UCs de escritura invalidan `public_user_properties_pattern(owner)` junto a sus keys exactas; `verify` y `create_property` quedan excluidos ([cache_keys.py](backend/properties-service/src/app/services/shared/helpers/cache_keys.py)).

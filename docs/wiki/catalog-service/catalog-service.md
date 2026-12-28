@@ -1,7 +1,7 @@
 ---
 title: catalog-service
 status: draft
-last-verified: 2026-10-14
+last-verified: 2026-12-28
 owners: [catalog-service]
 related:
   - "[[architecture]]"
@@ -32,7 +32,7 @@ Tres jobs distintos:
 | `geo_catalog` | implementado | Reads para frontend: countries, localities (by-country / by-admin-division / by-id), neighborhoods (by-localities / by-id). |
 | `geo_resolution` | implementado | Resolución `(lat, lon) → barrio` y población lazy de POIs vía Overpass. |
 
-`services/shared/` aloja el `CachePort` + `RedisCacheAdapter` reutilizados por los 3 dominios.
+`services/shared/` aloja el `CachePort` (lo cumple `RedisCache` de `backend_common`) reutilizado por los 3 dominios.
 
 ## Public surface
 

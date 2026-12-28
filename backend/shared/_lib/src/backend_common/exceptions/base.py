@@ -6,8 +6,8 @@ class BaseError(Exception):
 
     def __init__(
         self,
-        message: str,
-        code: str,
+        message: str = "An unexpected error occurred",
+        code: str = "INTERNAL_ERROR",
         context: dict[str, Any] | None = None,
         cause: Exception | None = None,
         http_status: int = 500,

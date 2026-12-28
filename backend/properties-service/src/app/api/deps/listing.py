@@ -4,7 +4,7 @@ from fastapi import Depends
 from sqlmodel import Session
 
 from app.api.deps.db import get_session
-from app.integrations.cache.redis.cache import CacheClient
+from app.core.config.settings import settings
 from app.integrations.catalog.catalog_client import CatalogClient
 from app.integrations.storage.minio.storage import StorageClient
 from app.integrations.users.users_client import UsersClient
@@ -40,12 +40,12 @@ from app.services.listing.use_cases.property_core.update_property import (
 )
 from app.services.shared.adapters.catalog_adapter import CatalogAdapter
 from app.services.shared.adapters.minio_storage_adapter import MinioStorageAdapter
-from app.services.shared.adapters.redis_cache_adapter import RedisCacheAdapter
 from app.services.shared.adapters.users_adapter import UsersAdapter
 from app.services.shared.ports.cache import CachePort
 from app.services.shared.ports.catalog_gateway import CatalogGateway
 from app.services.shared.ports.storage import StoragePort
 from app.services.shared.ports.users_gateway import UsersGateway
+from backend_common.cache.redis_cache import RedisCache
 
 # -------------------------------------------------------------------------
 # Stateless providers (safe to cache at module level)
@@ -53,7 +53,7 @@ from app.services.shared.ports.users_gateway import UsersGateway
 
 @lru_cache(maxsize=1)
 def get_cache_port() -> CachePort:
-    return RedisCacheAdapter(CacheClient())
+    return RedisCache(url=settings.REDIS_URL)
 
 
 @lru_cache(maxsize=1)

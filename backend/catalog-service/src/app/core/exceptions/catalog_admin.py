@@ -1,7 +1,7 @@
 import uuid
 from typing import Any
 
-from app.core.exceptions.base import BaseError
+from backend_common.exceptions.base import BaseError
 
 
 class CatalogAdminDbUnavailableError(BaseError):

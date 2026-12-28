@@ -1,7 +1,7 @@
 ---
 title: ADR-0005 — Cache como capa opcional; degradación silenciosa a DB
 status: stable
-last-verified: 2026-10-16
+last-verified: 2026-12-28
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -56,9 +56,11 @@ except Exception:
 
 ## Nota (2026-06-20) — el wrapper explícito puede ser redundante
 
-La decisión de fondo (cache nunca debe tumbar el request) sigue vigente, pero el *mecanismo* documentado arriba (`try/except Exception: pass` en cada call site) no es la única forma en que se logra. En catalog-service se verificó que `CacheClient.get_json`/`set_json` ([integrations/cache/redis/cache.py](backend/catalog-service/src/app/integrations/cache/redis/cache.py)) ya atrapan la excepción de Redis internamente y devuelven `None`/`False` — el wrapper en el use case no hacía nada. Se quitó de `ResolveNeighborhoodUseCase` y `ResolvePoiUseCase` sin cambiar el comportamiento observable.
+La decisión de fondo (cache nunca debe tumbar el request) sigue vigente, pero el *mecanismo* documentado arriba (`try/except Exception: pass` en cada call site) no es la única forma en que se logra. En catalog-service se verificó que `CacheClient.get_json`/`set_json` ([integrations/cache/redis/redis_cache.py](backend/shared/_lib/src/backend_common/cache/redis_cache.py)) ya atrapan la excepción de Redis internamente y devuelven `None`/`False` — el wrapper en el use case no hacía nada. Se quitó de `ResolveNeighborhoodUseCase` y `ResolvePoiUseCase` sin cambiar el comportamiento observable.
 
-Pendiente: confirmar si las copias de `CacheClient` en properties-service y users-service (ya divergidas entre sí, ver [[adr-shared-infra-lib]]) también atrapan internamente, o si ahí el wrapper en el use case sigue siendo necesario porque el cliente propaga la excepción. Hasta confirmar, **no asumir que el wrapper es siempre redundante fuera de catalog-service** — seguir el patrón documentado arriba como default seguro.
+**Update 2026-12-28:** las tres copias se unificaron en `RedisCache` (`backend_common`), que atrapa la excepción, la loguea y responde como un miss. El wrapper en los use cases es redundante en los tres servicios.
+
+Pendiente (resuelto por el update anterior): confirmar si las copias de `CacheClient` en properties-service y users-service (ya divergidas entre sí, ver [[adr-shared-infra-lib]]) también atrapan internamente, o si ahí el wrapper en el use case sigue siendo necesario porque el cliente propaga la excepción. Hasta confirmar, **no asumir que el wrapper es siempre redundante fuera de catalog-service** — seguir el patrón documentado arriba como default seguro.
 
 ## Consecuencias
 
