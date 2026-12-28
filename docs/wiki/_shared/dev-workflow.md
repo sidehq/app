@@ -29,6 +29,7 @@ sources:
   - ../../sources/frontend/2026-12-13-front-ci-vitest-and-pages-deploy.md
   - ../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md
   - ../../sources/_shared/2026-12-28-pr-rebase-cherry-pick-and-claim-drift.md
+  - ../../sources/_shared/2026-12-28-shared-lib-rollout-and-admin-search.md
 ---
 
 ## TL;DR
@@ -124,8 +125,10 @@ El devcontainer lo hace automático vía `postCreateCommand`. En el host hay que
   - **Un commit que mezcla backend y front se parte en dos.** En la rama de backend: `git cherry-pick -n <sha>`, `git rm` de lo del front y `git commit -C <sha>`. En la rama del front: cherry-pick normal, resolviendo con `--ours` los archivos de backend, que ya están.
   - **Prueba de que no se perdió nada:** el `git diff` entre la última rama (más las independientes) y la original tiene que dar vacío.
   - Conviene hacerlo en un `git worktree` aparte, para no tocar los cambios sin commitear. Dentro del devcontainer, git necesita `safe.directory` para ese worktree.
-- **Al mergear un PR de la pila, GitHub reapunta solo el siguiente a `main`**, aunque `deleteBranchOnMerge` esté apagado.
-- **No mergear un PR contra una base que ya entró a `main`:** sus commits quedan fuera. Pasó con #20, y se resolvió abriendo un PR nuevo de la misma rama contra `main` (#21), sin revertir nada.
+- **Mergear PRs apilados: revisar que la base diga `main` antes de cada merge.** No hay que contar con que GitHub la cambie solo: en octubre reapuntó el siguiente PR, pero #57 seguía contra la rama de #56 después de que esa entró a `main` (2026-12-28; `deleteBranchOnMerge` está apagado).
+  - **Si un PR se mergea contra una base que ya entró a `main`, sus commits quedan fuera.** Pasó con #20 y con #57. Se abre un PR nuevo de la misma rama contra `main` (#21 y #60), sin revertir nada.
+  - Para evitarlo, apuntar todos a `main` y mergear en orden. Hasta que entran los anteriores, el diff muestra también sus cambios.
+  - Un arreglo en la rama de abajo sube a las demás con `git merge`, sin force push.
 - **Rebasear un PR con conflicto (2026-12-21).** Así entraron #53, #54 y #55, cada uno sobre el `main` que dejó el anterior:
   1. Worktree desde `origin/main` en `.claude/.cache/wtNN`, no en el scratchpad: el devcontainer solo monta el repo, y ruff y pytest tienen que verlo en `/workspace/.claude/.cache/wtNN`.
   2. `git -c core.hooksPath=/dev/null cherry-pick` de los commits del PR; tras resolver, `git commit --no-verify -C <sha-original>`. En el host no hay pre-commit y `cherry-pick --continue` falla.
@@ -194,7 +197,12 @@ El hook `post-edit-lint.sh` y `scripts/audit.sh` todavía usan `uvx ruff` sin ve
 - `.github/scripts/bump-infra.sh` corre `kustomize edit set image` en `services/<ms>/image/` con la imagen de kustomize fijada por digest. Valida con `kustomize build` y hace un solo commit con el trailer `App-Commit: <sha>`.
 - No usa un grupo de concurrency: aun con `cancel-in-progress: false`, GitHub cancela los runs pendientes del medio y un servicio que solo tocó uno de ellos se perdería. Si el push choca, vuelve a partir del `main` nuevo (hasta 5 intentos). Además, salta un servicio si el `App-Commit` que ya tiene fijado es más nuevo que el suyo, así un re-run viejo no retrocede el digest.
 
-**Sonar sobre el CI (2026-10-16).** Sonar marcó `uv run` sin `--locked` ni `--no-build`. El paso de tests usa `uv run --no-sync --no-build`: el entorno ya viene de `uv sync --locked`, y `--no-build` se añade solo porque la regla de Sonar es estática. Sigue abierto el aviso de `uv sync` sin `--no-build`, que deja su Quality Gate en "C Security Rating": users necesita compilar `brevo-python` (solo publica sdist) y uv no admite excepciones por paquete. Ver [[open-items]].
+**Sonar sobre el CI (2026-10-16).** Sonar marcó `uv run` sin `--locked` ni `--no-build`. El paso de tests usa `uv run --no-sync --no-build`: el entorno ya viene de `uv sync --locked`, y `--no-build` se añade solo porque la regla de Sonar es estática. Sigue abierto el aviso de `uv sync` sin `--no-build`, que deja su Quality Gate en "C Security Rating": users necesita compilar `brevo-python` (solo publica sdist) y uv no admite excepciones por paquete. Ver [[open-items]]. **Update 2026-12-28:** `brevo-python` ya no está y los Dockerfiles instalan los terceros con `--no-build` ([[adr-shared-infra-lib]]). Solo falta el `uv sync` del reusable.
+
+**Checks en rojo sin un fallo del código (2026-12-28).**
+- **Corrida duplicada:** GitHub puede lanzar dos corridas del mismo commit. La concurrencia cancela una, y sus `back-ci-ok` y `front-ci-ok` quedan en rojo aunque la otra pase. Se relanza la cancelada con `gh run rerun <id>`.
+- **503 al instalar ruff:** `ruff-action` descarga su lista de versiones de GitHub en cada job. En el push de #59 falló en catalog y no se publicó ninguna imagen, porque `build_push` depende de `back-ci-ok`. Se arregla con `gh run rerun <id> --failed`.
+- **"Blocked" con los checks en verde:** falta la aprobación que pide el ruleset.
 
 **Ruleset de `main` (2026-10-16).** Exige 1 aprobación e historial lineal, y bloquea borrar la rama y el force-push. El rol admin tiene bypass `always`. Todavía no exige status checks. Claude Code no puede mergear con bypass (`gh pr merge --admin` lo bloquea su modo automático por "Merge Without Review"), así que esos merges los hace el autor. **Update 2026-11-09:** el repo pasó a `sidehq/app` y el ruleset viajó con él, pero sin bypass: `bypass_actors: []` y `current_user_can_bypass: "never"`. Para volver a mergear sin aprobación hay que agregar el rol Repository admin como bypass actor en Settings → Rules. **Update 2026-11-30:** se restauró con `OrganizationAdmin` y el rol `admin` del repo, en modo `always`. Con eso app#42 se mergeó con `gh pr merge --rebase --admin`, desde Claude Code y sin que lo bloqueara su modo automático. El repo de GitOps es aparte (`sidehq/infra`, clonado en `side/gitops/` y excluido con `.git/info/exclude`): ver [[gitops-repo]].
 

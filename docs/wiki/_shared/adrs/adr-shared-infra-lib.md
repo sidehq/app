@@ -11,7 +11,7 @@ related:
   - "[[properties-service-architecture]]"
   - "[[users-service-architecture]]"
   - "[[backend-logging]]"
-sources: [../../../sources/_shared/2026-12-14-backend-structured-logging.md]
+sources: [../../../sources/_shared/2026-12-14-backend-structured-logging.md, ../../../sources/_shared/2026-12-28-shared-lib-rollout-and-admin-search.md]
 decision-date: 2026-06-12
 decision-status: accepted
 ---
@@ -72,6 +72,8 @@ Reglas que sostienen la decisión:
 - **Storage (mismo día).** `S3Storage` reúne upload, presign y lectura. Recibe las credenciales por constructor, porque cada servicio usa variables distintas; los dos `MinioStorageAdapter` se borraron. Un fallo de lectura ahora es `STORAGE_READ_FAILED`: antes salía como `STORAGE_PRESIGN_FAILED`.
 - **Auth (mismo día).** `JwtAuth` y un solo `Principal`, sin `scope`, que nadie leía. Un JWKS caído pasa a ser 503 en los 4: catalog, properties y analytics respondían 401. Ver [[adr-auth-keycloak-jwt]].
 - **Kafka queda fuera:** solo lo usa analytics.
+- **Coste de `--no-build`:** una dependencia que no publique wheel rompe el build de la imagen. El CI de los PRs no construye imágenes, así que se ve recién en `main`.
+- **Scaffold:** `create_ms.sh` genera servicios que ya usan la lib. Con un `BaseError` propio, su handler no atraparía los errores de `backend_common`.
 
 ## Claims
 
@@ -79,4 +81,5 @@ Reglas que sostienen la decisión:
 - `S3Storage` cumple los dos `StoragePort`, que son distintos a propósito: presigned PUT URLs vs `upload_file` server-side ([properties ports/storage.py](backend/properties-service/src/app/services/shared/ports/storage.py), [users ports/storage.py](backend/users-service/src/app/services/shared/ports/storage.py)).
 - Los 4 servicios declaran `backend-common` como dependencia por path a `backend/shared/_lib` ([users pyproject.toml:25](backend/users-service/pyproject.toml#L25)).
 - Los Dockerfiles copian `shared/_lib` e instalan su wheel aparte de las dependencias de terceros, que van con `--no-build` ([users Dockerfile:13](backend/users-service/Dockerfile#L13)).
+- `create_ms.sh` genera un handler que importa `BaseError` de `backend_common` ([create_ms.sh](backend/scripts/create_ms.sh)).
 - analytics-service no tiene stack de cache Redis propio al 2026-06-12 — será consumidor directo de la lib cuando lo necesite.

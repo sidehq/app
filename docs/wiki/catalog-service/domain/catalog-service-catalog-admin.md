@@ -1,7 +1,7 @@
 ---
 title: Dominio catalog_admin (catalog-service)
 status: stable
-last-verified: 2026-10-16
+last-verified: 2026-12-28
 owners: [catalog-service]
 related:
   - "[[catalog-service]]"
@@ -9,7 +9,7 @@ related:
   - "[[catalog-service-geo-catalog]]"
   - "[[catalog-service-poi-lifecycle]]"
   - "[[frontend-admin-panel]]"
-sources: [../../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../../sources/catalog-service/2026-06-23-overpass-406-and-h3-chicken-egg-fix.md, ../../../sources/catalog-service/2026-07-18-h3-precompute-and-bulk-resolve.md, ../../../sources/catalog-service/2026-10-04-admin-neighborhoods-read-endpoints.md, ../../../sources/frontend/2026-09-28-admin-catalog-geometry-design.md, ../../../sources/catalog-service/2026-10-10-admin-localities-list-endpoint.md, ../../../sources/catalog-service/2026-10-14-admin-pagination-standard.md, ../../../sources/catalog-service/2026-10-14-admin-divisions-countries-list-endpoints.md, ../../../sources/frontend/2026-10-16-admin-localities-tab-and-shared-pieces.md]
+sources: [../../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../../sources/catalog-service/2026-06-23-overpass-406-and-h3-chicken-egg-fix.md, ../../../sources/catalog-service/2026-07-18-h3-precompute-and-bulk-resolve.md, ../../../sources/catalog-service/2026-10-04-admin-neighborhoods-read-endpoints.md, ../../../sources/frontend/2026-09-28-admin-catalog-geometry-design.md, ../../../sources/catalog-service/2026-10-10-admin-localities-list-endpoint.md, ../../../sources/catalog-service/2026-10-14-admin-pagination-standard.md, ../../../sources/catalog-service/2026-10-14-admin-divisions-countries-list-endpoints.md, ../../../sources/frontend/2026-10-16-admin-localities-tab-and-shared-pieces.md, ../../../sources/_shared/2026-12-28-shared-lib-rollout-and-admin-search.md]
 ---
 
 ## TL;DR
@@ -115,7 +115,7 @@ Alimentan la tab de barrios del panel admin ([[frontend-admin-panel]]). A difere
 - Cada item trae `has_geometry`, `svg_path` (`ST_AsSVG` relativo, 5 decimales, sobre la geometría simplificada) y `bbox` `(min_lon, min_lat, max_lon, max_lat)` para el `viewBox`. `ST_AsSVG` invierte la Y, así que el `viewBox` es `min_lon, -max_lat, ancho, alto`.
 - `get_all`, `count_all` y `get_coverage` comparten `_apply_filters`, así que `total_items` siempre cuadra con la lista.
 - `coverage` (`with_geometry` / `total`) ignora `has_geometry`; con ese filtro la barra marcaría siempre 0 % o 100 %.
-- `search_term` se normaliza igual que `search_name` y filtra con `LIKE` + `autoescape`, sin índice (~1,2k filas y debounce en el front; si crece, `pg_trgm`).
+- `search_term` se normaliza igual que `search_name` y filtra con `LIKE` + `autoescape`, sin índice (~1,2k filas, y el front solo pide al dar Enter o "Aplicar"; si crece, `pg_trgm`). No es fuzzy: `usaquen` encuentra "Usaquén", pero un typo (`usaqen`) o las palabras en otro orden (`norte chapinero`) dan 0. Los otros listados admin no tienen búsqueda.
 - Descartado: calcular coverage en el front por página (engañoso) y cachear los conteos por checksum del request (~1 ms en Postgres contra invalidar en cinco UCs de escritura).
 
 **Detalle — `GET /neighborhoods/{neighborhood_id}`.** `NeighborhoodAdminDetail` = `NeighborhoodAdminResponse` + `geometry` (GeoJSON) + `area_m2`. El área se calcula sobre la geometría original casteada a `geography`; sobre `geometry` 4326 saldría en grados². Si no existe → 404 `NEIGHBORHOOD_ADMIN_NOT_FOUND`. `get_by_id` se mantiene para las escrituras, que necesitan el modelo ORM.
@@ -222,12 +222,12 @@ Llamadas a `cache_client.*` siempre wrapeadas en `try/except pass` — cache bes
 
 - Todo `/admin/*` está protegido vía `Depends(require_admin)` en el `APIRouter` que monta los cuatro subrouters por entidad ([routes/admin/__init__.py:6-10](backend/catalog-service/src/app/api/routes/admin/__init__.py#L6-L10)).
 - `GET /admin/neighborhoods/geometries` se declara antes que `GET /admin/neighborhoods/{neighborhood_id}` ([routes/admin/neighborhoods.py:71-79](backend/catalog-service/src/app/api/routes/admin/neighborhoods.py#L71-L79)).
-- `get_all`, `count_all` y `get_coverage` aplican los mismos filtros vía `_apply_filters` ([sql_neighborhood_repository.py:44-56](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L44-L56)).
-- `get_coverage` aplica los filtros con `has_geometry` en `None` ([sql_neighborhood_repository.py:95](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L95)).
-- `search_term` filtra `search_name` con `contains(..., autoescape=True)` tras normalizarlo ([sql_neighborhood_repository.py:56](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L56)).
-- La silueta del listado usa `ST_AsSVG(ST_SimplifyPreserveTopology(geom, 0.00001), 1, 5)` ([sql_neighborhood_repository.py:41](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L41), [:77](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L77)).
-- `area_m2` del detalle se calcula con `ST_Area` sobre la geometría original casteada a `Geography` ([sql_neighborhood_repository.py:116](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L116)).
-- `get_geometries` filtra con `ST_Intersects` y recorta con `ST_ClipByBox2D` antes de simplificar ([sql_neighborhood_repository.py:121-130](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L121-L130)).
+- `get_all`, `count_all` y `get_coverage` aplican los mismos filtros vía `_apply_filters` ([sql_neighborhood_repository.py:43-56](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L43-L56)).
+- `get_coverage` aplica los filtros con `has_geometry` en `None` ([sql_neighborhood_repository.py:94](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L94)).
+- `search_term` filtra `search_name` con `contains(..., autoescape=True)` tras normalizarlo ([sql_neighborhood_repository.py:55](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L55)).
+- La silueta del listado usa `ST_AsSVG(ST_SimplifyPreserveTopology(geom, 0.00001), 1, 5)` ([sql_neighborhood_repository.py:40](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L40), [:76](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L76)).
+- `area_m2` del detalle se calcula con `ST_Area` sobre la geometría original casteada a `Geography` ([sql_neighborhood_repository.py:115](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L115)).
+- `get_geometries` filtra con `ST_Intersects` y recorta con `ST_ClipByBox2D` antes de simplificar ([sql_neighborhood_repository.py:120-130](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L120-L130)).
 - `ListNeighborhoodGeometriesRequest` rechaza un bbox con `min >= max` o con un lado mayor a `0.135°` ([schemas/neighborhood.py:9](backend/catalog-service/src/app/services/catalog_admin/schemas/neighborhood.py#L9), [:75-86](backend/catalog-service/src/app/services/catalog_admin/schemas/neighborhood.py#L75-L86)).
 - `PageRequest` expone `offset` como propiedad `(page - 1) * page_size`, no como campo ([schemas/pagination.py:12-18](backend/catalog-service/src/app/schemas/pagination.py#L12-L18)).
 - `Page.build` calcula `total_pages` como `ceil(total_items / page_size)` y reenvía campos extra al constructor ([schemas/pagination.py:28-37](backend/catalog-service/src/app/schemas/pagination.py#L28-L37)).
@@ -246,7 +246,7 @@ Llamadas a `cache_client.*` siempre wrapeadas en `try/except pass` — cache bes
 - `ListAdminDivisionsUseCase` y `ListCountriesUseCase` mapean con `model_validate` y arman la respuesta con `Page.build` ([admin_division/list_all.py:25-26](backend/catalog-service/src/app/services/catalog_admin/use_cases/admin_division/list_all.py#L25-L26), [country/list_all.py:25-26](backend/catalog-service/src/app/services/catalog_admin/use_cases/country/list_all.py#L25-L26)).
 - Los providers de los listados de divisiones y países no inyectan `cache_client` ([deps/catalog_admin/admin_divisions.py:18](backend/catalog-service/src/app/api/deps/catalog_admin/admin_divisions.py#L18), [deps/catalog_admin/countries.py:12](backend/catalog-service/src/app/api/deps/catalog_admin/countries.py#L12)).
 - `BulkCreateNeighborhoodsUseCase` intenta bulk insert primero y cae a row-by-row con savepoints (`begin_nested`/`rollback_to_savepoint`) si el bulk falla ([neighborhood/bulk_create.py:45-83](backend/catalog-service/src/app/services/catalog_admin/use_cases/neighborhood/bulk_create.py#L45-L83)).
-- `SqlNeighborhoodAdminRepository.bulk_insert` excluye `created_at`/`updated_at` del `model_dump()` antes del `INSERT` — sin esto, el `NOT NULL` de esas columnas (`server_default`, sin default Python) rechazaba el insert y el happy path nunca corría ([sql_neighborhood_repository.py:33-37](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L33-L37)). Corregido 2026-06-23.
+- `SqlNeighborhoodAdminRepository.bulk_insert` excluye `created_at`/`updated_at` del `model_dump()` antes del `INSERT` — sin esto, el `NOT NULL` de esas columnas (`server_default`, sin default Python) rechazaba el insert y el happy path nunca corría ([sql_neighborhood_repository.py:35-38](backend/catalog-service/src/app/services/catalog_admin/adapters/sql_neighborhood_repository.py#L35-L38)). Corregido 2026-06-23.
 - `BulkEnrichNeighborhoodGeometriesUseCase` matchea features de GeoJSON con barrios por `search_name` normalizado (NFKD + lowercase + strip) y reporta `unmatched` ([neighborhood/bulk_enrich_geometries.py:37-99](backend/catalog-service/src/app/services/catalog_admin/use_cases/neighborhood/bulk_enrich_geometries.py#L37-L99)).
 - `BulkEnrichNeighborhoodGeometriesUseCase` y `EnrichNeighborhoodGeometryUseCase` precomputan `h3_cells` (cobertura completa del polígono) junto con `geom`, vía `h3_cells_for_geojson(geometry, resolution=settings.H3_RESOLUTION)` ([neighborhood/bulk_enrich_geometries.py](backend/catalog-service/src/app/services/catalog_admin/use_cases/neighborhood/bulk_enrich_geometries.py), [neighborhood/enrich_geometry.py](backend/catalog-service/src/app/services/catalog_admin/use_cases/neighborhood/enrich_geometry.py)). Agregado 2026-07-18.
 - `db_error_translator.translate_db_error` mapea constraints PG → errores de dominio vía regex sobre el message string ([db_error_translator.py:25-62](backend/catalog-service/src/app/services/catalog_admin/helpers/db_error_translator.py#L25-L62)).
