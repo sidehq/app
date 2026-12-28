@@ -10,7 +10,10 @@ COPY shared/_lib /shared/_lib
 COPY analytics-service/pyproject.toml analytics-service/uv.lock ./
 
 # Install dependencies
-RUN uv sync --frozen --no-dev --no-editable
+RUN uv sync --frozen --no-dev --no-build --no-install-project --no-install-package backend-common
+RUN uv build --wheel --out-dir /tmp/dist /shared/_lib \
+    && uv pip install --no-deps --no-build /tmp/dist/*.whl \
+    && rm -rf /tmp/dist
 
 # Copy source code
 COPY analytics-service/src/ ./src/
