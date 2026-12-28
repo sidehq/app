@@ -28,6 +28,7 @@ sources:
   - ../../sources/_shared/2026-12-08-bump-infra-image-component.md
   - ../../sources/frontend/2026-12-13-front-ci-vitest-and-pages-deploy.md
   - ../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md
+  - ../../sources/_shared/2026-12-28-pr-rebase-cherry-pick-and-claim-drift.md
 ---
 
 ## TL;DR
@@ -117,7 +118,7 @@ El devcontainer lo hace automático vía `postCreateCommand`. En el host hay que
 `feat/front-admin-panel` llegó a 50 commits por delante de `main`, mezclando backend, panel admin, catálogo y refactors, y no había forma de revisarla como un solo PR. Las reglas que salieron:
 
 - **Una rama por tema, con los refactors aparte de las features.** Una rama de feature no acumula trabajo de otros servicios.
-- **Rebase and merge en GitHub**, no squash, para conservar los commits atómicos. Hasta el 2026-10-16 la regla era merge commit, pero el ruleset de `main` exige historial lineal, que solo admite rebase o squash.
+- **Rebase and merge en GitHub**, no squash, para conservar los commits atómicos. Hasta el 2026-10-16 la regla era merge commit, pero el ruleset de `main` exige historial lineal, que solo admite rebase o squash. **Update 2026-12-28:** desde #44 (2026-12-05) los PRs entran con merge commit por el bypass de admin, y el ruleset sigue exigiendo historial lineal. Falta decidir cuál es la regla ([[open-items]]).
 - **Partir una rama ya hecha:** cherry-pick a **ramas apiladas** que salen de `main`, cada PR con base en la rama anterior. El orden lo fijan las dependencias: en ese caso, build verde del front → backend de properties → panel de properties → catálogo → refactors.
   - Los ingest de docs viajan con la rama donde ya existe el código que describen.
   - **Un commit que mezcla backend y front se parte en dos.** En la rama de backend: `git cherry-pick -n <sha>`, `git rm` de lo del front y `git commit -C <sha>`. En la rama del front: cherry-pick normal, resolviendo con `--ours` los archivos de backend, que ya están.
@@ -125,6 +126,14 @@ El devcontainer lo hace automático vía `postCreateCommand`. En el host hay que
   - Conviene hacerlo en un `git worktree` aparte, para no tocar los cambios sin commitear. Dentro del devcontainer, git necesita `safe.directory` para ese worktree.
 - **Al mergear un PR de la pila, GitHub reapunta solo el siguiente a `main`**, aunque `deleteBranchOnMerge` esté apagado.
 - **No mergear un PR contra una base que ya entró a `main`:** sus commits quedan fuera. Pasó con #20, y se resolvió abriendo un PR nuevo de la misma rama contra `main` (#21), sin revertir nada.
+- **Rebasear un PR con conflicto (2026-12-21).** Así entraron #53, #54 y #55, cada uno sobre el `main` que dejó el anterior:
+  1. Worktree desde `origin/main` en `.claude/.cache/wtNN`, no en el scratchpad: el devcontainer solo monta el repo, y ruff y pytest tienen que verlo en `/workspace/.claude/.cache/wtNN`.
+  2. `git -c core.hooksPath=/dev/null cherry-pick` de los commits del PR; tras resolver, `git commit --no-verify -C <sha-original>`. En el host no hay pre-commit y `cherry-pick --continue` falla.
+  3. Verificar: `git range-diff <base-vieja>..<head-viejo> origin/main..HEAD -- backend` tiene que salir idéntico, salvo lo que trajo `main`.
+  4. `git push --force-with-lease=<rama>:<sha-viejo> origin HEAD:<rama>`, `gh pr checks N --watch`, y borrar el worktree y la rama temporal.
+  - **Conflictos de la wiki:** `last-verified` → la fecha más nueva; `sources:` → la unión; listas de items y de Cerrados → los dos lados. A mano solo lo que el PR corrige, como un bullet que pasa a ser falso.
+  - **Los claims con número de línea se corren sin conflicto que avise.** El logging de #53 y el 401 por token malformado movieron `auth.py` de 1 a 4 líneas, y 8 páginas quedaron apuntando mal. Después de rebasear sobre código que toca los mismos archivos, revisar los claims con `sed -n` y corregirlos en un commit aparte.
+  - **Links sin `make audit`:** `ROOT=<worktree> bash -c "$(sed -n '/^wiki_links() {/,/^}/p' scripts/audit.sh); wiki_links"`. Con bash: en zsh, una variable de bucle llamada `path` pisa el `PATH`.
 
 ## Harness — checks automáticos (2026-10-09)
 
