@@ -69,8 +69,7 @@ mkdir -p "$base/src/app/core"/{config,exceptions,files}
 mkdir -p "$base/src/app/db"
 
 # Integrations (external services templates)
-mkdir -p "$base/src/app/integrations/cache/redis/mappers"
-mkdir -p "$base/src/app/integrations/storage/minio/mappers"
+mkdir -p "$base/src/app/integrations"
 
 # Models, Schemas, Repositories
 mkdir -p "$base/src/app/models"
@@ -194,7 +193,7 @@ cat > "$base/src/app/api/handlers/exception_handlers.py" << 'EOF'
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.core.exceptions.base import BaseError
+from backend_common.exceptions.base import BaseError
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
@@ -219,36 +218,6 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "context": exc.context,
             },
         )
-EOF
-
-# Base exception
-cat > "$base/src/app/core/exceptions/base.py" << 'EOF'
-from typing import Any, Optional
-
-
-class BaseError(Exception):
-    """Base exception for all domain errors."""
-
-    def __init__(
-        self,
-        message: str,
-        code: str,
-        context: Optional[dict[str, Any]] = None,
-        cause: Optional[Exception] = None,
-        http_status: int = 500,
-    ):
-        super().__init__(message)
-        self.message = message
-        self.code = code
-        self.context = context or {}
-        self.cause = cause
-        self.http_status = http_status
-EOF
-
-cat > "$base/src/app/core/exceptions/__init__.py" << 'EOF'
-from app.core.exceptions.base import BaseError
-
-__all__ = ["BaseError"]
 EOF
 
 # Config settings
@@ -336,14 +305,13 @@ version = "0.1.0"
 description = "Microservice"
 requires-python = ">=3.10"
 dependencies = [
-    "backend-common",
+    "backend-common[redis,auth]",
     "fastapi[standard]>=0.115.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.6.0",
     "sqlmodel>=0.0.22",
     "alembic>=1.14.0",
     "psycopg2-binary>=2.9.10",
-    "redis>=5.2.0",
     "uvicorn>=0.32.0",
 ]
 
