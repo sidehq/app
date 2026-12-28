@@ -58,7 +58,7 @@ El runner (`api/deps/admin.py::run_bulk_create_properties`) abre **su propia** `
 
 ## Lectura del CSV — el hallazgo de la paridad de comillas
 
-`MinioStorageAdapter.chunk_file` lee el objeto en chunks de `settings.STORAGE_CHUNK_SIZE_BYTES` (10 MB) envolviendo boto3 con `run_in_threadpool`. Encima, `workers/helpers/chunking/csv_stream.py` resuelve dos capas de reensamblado:
+`S3Storage.chunk_file` lee el objeto en chunks de `settings.STORAGE_CHUNK_SIZE_BYTES` (10 MB) envolviendo boto3 con `run_in_threadpool`. Encima, `workers/helpers/chunking/csv_stream.py` resuelve dos capas de reensamblado:
 
 - **`chunk_file` (helper)**: garantiza que cada bloque de texto termina en un `\n` real, guardando el resto en `partial_chunk` para el próximo chunk, con flush final si el archivo no termina en newline.
 - **`iter_csv_rows`**: el CSV de seed real tiene campos `descripcion` con saltos de línea *dentro* de las comillas — 500 filas reales pero 1597 líneas físicas, ~3.2 líneas por fila. Un split ingenuo por `\n` corta esos campos de forma rutinaria.
@@ -192,7 +192,7 @@ Quedan dos consecuencias abiertas, registradas en [[open-items]]: las filas impo
 - `persist_chunk` colapsa las filas que derivan el mismo `property_id` con `collapse_duplicate_ids` antes del `bulk_insert`, y el fallback fila-por-fila consume esas mismas filas colapsadas ([property_writer.py](backend/properties-service/src/app/workers/helpers/persistence/property_writer.py)).
 - `finalize_job` persiste `inserted` en la fila de `bulk_jobs`, y `mark_job_failed` no lo toca ([job_status.py](backend/properties-service/src/app/workers/helpers/persistence/job_status.py)).
 - `BulkJobStatusResponse` expone `inserted`; `inserted + len(errors)` es el total que leyó la corrida ([admin_schemas.py](backend/properties-service/src/app/services/admin/schemas/admin_schemas.py)).
-- `StorageClient.get_object_body` envuelve `get_object` de boto3 y traduce los errores; `MinioStorageAdapter.chunk_file` la llama en vez de dereferenciar el cliente interno ([storage.py](backend/properties-service/src/app/integrations/storage/minio/storage.py)).
+- `S3Storage.chunk_file` (`backend_common`) traduce los errores de boto3: si falla la lectura lanza `StorageReadFailedError` ([s3_storage.py](backend/shared/_lib/src/backend_common/storage/s3_storage.py)).
 - `setup_logging` usa el `JsonLogFormatter` común, que escribe los campos de `extra=` en primer nivel ([formatter.py](backend/shared/_lib/src/backend_common/logging/formatter.py), [[backend-logging]]).
 - `persist_chunk` llama `uow.release_savepoint()` tras cada inserción exitosa del fallback fila-por-fila ([property_writer.py](backend/properties-service/src/app/workers/helpers/persistence/property_writer.py)).
 - `AdminUnitOfWork` expone `release_savepoint()` y `SqlAdminUnitOfWork` la implementa con `self._savepoint.commit()` ([unit_of_work.py](backend/properties-service/src/app/services/admin/ports/unit_of_work.py), [sql_unit_of_work.py](backend/properties-service/src/app/services/admin/adapters/sql_unit_of_work.py)).
@@ -201,7 +201,7 @@ Quedan dos consecuencias abiertas, registradas en [[open-items]]: las filas impo
 - `GetBulkJobStatusUseCase` marca como `failed` un job `pending` cuya antigüedad supera `settings.BULK_JOB_TIMEOUT_SECONDS` (600) ([get_bulk_job_status.py](backend/properties-service/src/app/services/admin/use_cases/get_bulk_job_status.py)).
 - `seed_mapper.py` vive en `workers/helpers/mapping/`, no en `services/admin/helpers/`; los schemas del worker viven en `workers/schemas/bulk_schemas.py`, no en `admin_schemas.py` ([workers/](backend/properties-service/src/app/workers)).
 - `iter_csv_rows` solo invoca `csv.reader` cuando el conteo acumulado de `"` es par, y usa `splitlines(keepends=True)` ([csv_stream.py](backend/properties-service/src/app/workers/helpers/chunking/csv_stream.py)).
-- `MinioStorageAdapter.chunk_file` usa `run_in_threadpool` para `get_object` y cada `.read()`, con un `while True` que corta al recibir `b""` ([minio_storage_adapter.py](backend/properties-service/src/app/services/shared/adapters/minio_storage_adapter.py)).
+- `S3Storage.chunk_file` usa `run_in_threadpool` para `get_object` y cada `.read()`, y corta al recibir `b""` ([s3_storage.py](backend/shared/_lib/src/backend_common/storage/s3_storage.py)).
 - `BulkPropertyCsvRow` hereda `StrictBase` (`extra="forbid"`, sin `strict=True`) y mantiene como `str` los campos con valores no numéricos del CSV real, para reusar los parsers tolerantes de `seed_mapper.py` ([bulk_schemas.py](backend/properties-service/src/app/workers/schemas/bulk_schemas.py)).
 - `BulkRowError(line, ref, issues)` usa `line` como contador monotónico sobre el generador (no el índice windowed del chunk) ([bulk_schemas.py](backend/properties-service/src/app/workers/schemas/bulk_schemas.py), [row_ref.py](backend/properties-service/src/app/workers/helpers/row_ref.py)).
 - El UC de encolado rechaza reintentar un job vencido con `BulkJobExpiredError` (409), comparando `datetime.now(timezone.utc)` contra `target_job.expires_at` ([bulk_create_properties.py](backend/properties-service/src/app/services/admin/use_cases/bulk_create_properties.py)).

@@ -61,3 +61,23 @@ class StoragePresignFailedError(BaseError):
             cause=cause,
             context=context,
         )
+
+
+class StorageUploadFailedError(BaseError):
+    def __init__(self, *, cause: Exception | None = None, context: dict[str, Any] | None = None):
+        super().__init__(
+            message="Failed to upload file to storage",
+            code="STORAGE_UPLOAD_FAILED",
+            cause=cause,
+            context=context,
+        )
+
+
+class StorageReadFailedError(BaseError):
+    def __init__(self, *, cause: Exception | None = None, context: dict[str, Any] | None = None):
+        super().__init__(
+            message="Failed to read file from storage",
+            code="STORAGE_READ_FAILED",
+            cause=cause,
+            context=context,
+        )

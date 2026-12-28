@@ -10,13 +10,13 @@ from app.core.exceptions.listing import (
     BatchNotConsistentError,
     BatchNotFoundError,
 )
-from app.core.exceptions.storage import StorageMisconfiguredError
 from app.models.image import BatchStatus
 from app.models.listing import VerificationStatus
 from app.schemas.principal import Principal
 from app.services.listing.use_cases.images.confirm_image_uploads import (
     ConfirmImageUploadsUseCase,
 )
+from backend_common.exceptions.storage import StorageMisconfiguredError
 
 PROP_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 BATCH_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")

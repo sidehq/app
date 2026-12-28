@@ -4,12 +4,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.core.exceptions.listing import ImageCountExceededError
-from app.core.exceptions.storage import StorageMisconfiguredError
 from app.schemas.principal import Principal
 from app.services.listing.schemas.listing_schemas import PresignedUrlsRequest
 from app.services.listing.use_cases.images.request_presigned_urls import (
     RequestPresignedUrlsUseCase,
 )
+from backend_common.exceptions.storage import StorageMisconfiguredError
 
 PROP_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 OWNER_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")

@@ -11,20 +11,28 @@ from botocore.exceptions import (
     ReadTimeoutError,
 )
 
-from app.core.exceptions.storage import (
+from backend_common.exceptions.storage import (
     BucketNotFoundError,
     StorageAccessDeniedError,
     StorageInvalidRequestError,
     StorageMisconfiguredError,
     StoragePresignFailedError,
+    StorageReadFailedError,
     StorageUnavailableError,
+    StorageUploadFailedError,
 )
+
+FAILURE_BY_OPERATION = {
+    "upload": StorageUploadFailedError,
+    "presign": StoragePresignFailedError,
+    "get": StorageReadFailedError,
+}
 
 
 def translate_storage_error(
     *,
     error: Exception,
-    operation: Literal["presign", "delete", "head", "get"],
+    operation: Literal["upload", "presign", "get"],
     bucket: str,
     key: str | None = None,
 ) -> NoReturn:
@@ -54,6 +62,7 @@ def translate_storage_error(
             context={"bucket": bucket, "object": key, "operation": operation},
         ) from error
 
+    code = None
     if isinstance(error, ClientError):
         code = (error.response.get("Error", {}) or {}).get("Code")
 
@@ -69,11 +78,12 @@ def translate_storage_error(
                 cause=error,
             ) from error
 
-    raise StoragePresignFailedError(
+    raise FAILURE_BY_OPERATION[operation](
         context={
             "bucket": bucket,
             "object": key,
             "operation": operation,
+            "s3_code": code,
             "hint": type(error).__name__,
         },
         cause=error,
