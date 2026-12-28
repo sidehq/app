@@ -4,11 +4,11 @@ import httpx
 
 from app.core.config.settings import settings
 from app.core.exceptions.geo_resolution import GeoResolutionUnavailableError
-from app.core.logging.logger import get_logger
 from app.services.geo_resolution.schemas.isochrone import (
     IsochroneProfileResult,
     IsochroneRequest,
 )
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

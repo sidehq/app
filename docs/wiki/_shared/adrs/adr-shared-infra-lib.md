@@ -1,7 +1,7 @@
 ---
 title: ADR-0006 — Librería interna compartida para clientes de infra (Redis/MinIO)
 status: stable
-last-verified: 2026-12-14
+last-verified: 2026-12-28
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -18,7 +18,7 @@ decision-status: accepted
 
 ## TL;DR
 
-Los clientes de infraestructura (Redis, MinIO, y a futuro otros como el dep de auth JWT/cookie) se centralizan en un paquete interno del monorepo (`backend/_lib/`) instalado por path con uv workspace. Los **ports se quedan en cada servicio** (el contrato pertenece al consumidor); lo compartido es solo el adapter/cliente y las excepciones base. Regla dura de scope: **solo infra, nunca lógica ni schemas de dominio**. Pendiente de implementación — ver [[open-items]].
+Los clientes de infraestructura (Redis, MinIO, y a futuro otros como el dep de auth JWT/cookie) se centralizan en un paquete interno del monorepo (`backend/shared/_lib/`) instalado por path con uv. Los **ports se quedan en cada servicio** (el contrato pertenece al consumidor); lo compartido es solo el adapter/cliente y las excepciones base. Regla dura de scope: **solo infra, nunca lógica ni schemas de dominio**. Implementado para el logging (2026-12-28); faltan Redis, storage y auth — ver [[open-items]].
 
 ## Contexto
 
@@ -64,9 +64,16 @@ Reglas que sostienen la decisión:
 
 **Update 2026-12-14:** el logging estructurado se hizo antes que `_lib`, así que `core/logging/` y `api/middleware/request_logging.py` están copiados byte a byte en los 4 servicios ([[backend-logging]]). SonarCloud los excluye de la detección de duplicados (`.sonarcloud.properties`). Pasan a `_lib` cuando exista.
 
+**Update 2026-12-28 — implementado para el logging.** El paquete se llama `backend-common`, vive en `backend/shared/_lib/` y trae `logging/` y `middleware/request_logging.py`. Lo que cambió respecto a la decisión original:
+
+- **Dependencia por path, no uv workspace.** Un workspace deja un solo `uv.lock` para los 4 servicios y los obliga a compartir versiones; hoy difieren (starlette va de 0.50 a 1.0). Por path, cada servicio conserva su lock.
+- **Docker:** el contexto pasó a `backend/`. La imagen instala con `--no-editable`, así que la lib queda como wheel dentro del venv.
+- **Falta:** `BaseError`, Redis, storage y auth. Ver [[open-items]].
+
 ## Claims
 
 - El stack de cache Redis (client + adapter + port + exceptions) está copiado en catalog, properties y users, y los ports ya divergieron ([catalog ports/cache.py](backend/catalog-service/src/app/services/shared/ports/cache.py), [properties ports/cache.py](backend/properties-service/src/app/services/shared/ports/cache.py), [users ports/cache.py](backend/users-service/src/app/services/shared/ports/cache.py)).
 - El stack de MinIO está copiado en properties y users con ports funcionalmente distintos: presigned PUT URLs vs `upload_file` server-side ([properties ports/storage.py](backend/properties-service/src/app/services/shared/ports/storage.py), [users ports/storage.py](backend/users-service/src/app/services/shared/ports/storage.py)).
-- `backend/_lib/` no existe al 2026-06-12 — la decisión está aceptada pero sin implementar; el ítem vive en [[open-items]].
+- Los 4 servicios declaran `backend-common` como dependencia por path a `backend/shared/_lib` ([users pyproject.toml:32](backend/users-service/pyproject.toml#L32)).
+- Los Dockerfiles copian `shared/_lib` e instalan con `--no-editable` ([users Dockerfile:9](backend/users-service/Dockerfile#L9)).
 - analytics-service no tiene stack de cache Redis propio al 2026-06-12 — será consumidor directo de la lib cuando lo necesite.

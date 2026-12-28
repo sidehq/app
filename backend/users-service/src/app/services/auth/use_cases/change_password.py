@@ -1,10 +1,10 @@
 from app.core.exceptions.auth import SamePasswordNotAllowedError
-from app.core.logging.logger import get_logger
 from app.schemas.common import Principal
 from app.services.auth.ports.authentication_provider import AuthenticationProvider
 from app.services.auth.ports.identity_provider import IdentityProvider
 from app.services.auth.schemas.passwords import ChangePassword
 from app.services.shared.policies.active_account_policy import AccountActivePolicy
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

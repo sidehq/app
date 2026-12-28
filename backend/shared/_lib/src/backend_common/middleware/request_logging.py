@@ -6,8 +6,8 @@ import uuid
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.core.logging.context import request_id_ctx, user_id_ctx
-from app.core.logging.logger import get_logger
+from backend_common.logging.context import request_id_ctx, user_id_ctx
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

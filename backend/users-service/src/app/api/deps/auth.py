@@ -17,10 +17,10 @@ from jwt.exceptions import (
 
 from app.core.exceptions.auth import InvalidTokenException, MissingCookieException
 from app.core.exceptions.identity_provider import IdentityProviderUnavailableError
-from app.core.logging.context import user_id_ctx
-from app.core.logging.logger import get_logger
 from app.schemas.common import Principal
 from app.services.auth.schemas.tokens import RefreshToken
+from backend_common.logging.context import user_id_ctx
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

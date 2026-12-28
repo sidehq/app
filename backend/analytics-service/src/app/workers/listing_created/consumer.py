@@ -9,9 +9,9 @@ from confluent_kafka import Consumer, Producer
 from pydantic import ValidationError
 
 from app.core.exceptions.worker import WorkerConfigurationError, WorkerDeliveryError
-from app.core.logging.logger import get_logger
 from app.services.prediction.use_cases.batch import BatchPrediction
 from app.workers.listing_created.helpers.types import WorkerMessage
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

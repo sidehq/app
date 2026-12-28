@@ -16,8 +16,8 @@
 #
 # ESTRUCTURA GENERADA:
 #   src/app/
-#   ├── api/           → HTTP layer (routes, deps, middleware)
-#   ├── core/          → Cross-cutting (config, exceptions, logging)
+#   ├── api/           → HTTP layer (routes, deps)
+#   ├── core/          → Cross-cutting (config, exceptions)
 #   ├── integrations/  → External services (redis, keycloak, etc)
 #   ├── models/        → SQLModel entities
 #   ├── schemas/       → Shared Pydantic schemas
@@ -60,10 +60,10 @@ echo ""
 echo "📁 Creando estructura de directorios..."
 
 # API Layer
-mkdir -p "$base/src/app/api"/{deps,handlers,http,middleware,routes}
+mkdir -p "$base/src/app/api"/{deps,handlers,http,routes}
 
 # Core (cross-cutting concerns)
-mkdir -p "$base/src/app/core"/{config,exceptions,files,logging}
+mkdir -p "$base/src/app/core"/{config,exceptions,files}
 
 # Database
 mkdir -p "$base/src/app/db"
@@ -103,7 +103,7 @@ done
 echo "🧪 Creando estructura de tests..."
 
 # Unit tests
-mkdir -p "$base/tests/unit/api"/{deps,middleware,routes}
+mkdir -p "$base/tests/unit/api"/{deps,routes}
 mkdir -p "$base/tests/unit/core"
 mkdir -p "$base/tests/unit/models"
 
@@ -138,21 +138,21 @@ echo "📄 Creando archivos base..."
 cat > "$base/src/app/main.py" << 'EOF'
 from fastapi import FastAPI
 
-from app.api.main import api_router
 from app.api.handlers.exception_handlers import register_exception_handlers
-from app.api.middleware.correlation_id import add_correlation_id
-from app.core.logging.logger import setup_logging
+from app.api.main import api_router
+from backend_common.logging.logger import setup_logging
+from backend_common.middleware.request_logging import add_request_logging
 
 
 def create_app() -> FastAPI:
-    setup_logging()
+    setup_logging(service="service-name")  # TODO: Cambiar
 
     app = FastAPI(
         title="Service Name",  # TODO: Cambiar
         version="0.1.0",
     )
 
-    add_correlation_id(app)
+    add_request_logging(app)
     register_exception_handlers(app)
 
     app.include_router(api_router, prefix="/v1")
@@ -195,7 +195,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.core.exceptions.base import BaseError
-from app.core.logging.logger import get_logger
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 
@@ -206,11 +206,9 @@ def register_exception_handlers(app: FastAPI) -> None:
         logger.warning(
             "business_error",
             extra={
-                "extra": {
-                    "error_code": exc.code,
-                    "http_status": exc.http_status,
-                    "path": request.url.path,
-                }
+                "error_code": exc.code,
+                "http_status": exc.http_status,
+                "path": request.url.path,
             },
         )
         return JSONResponse(
@@ -221,24 +219,6 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "context": exc.context,
             },
         )
-EOF
-
-# Correlation ID middleware
-cat > "$base/src/app/api/middleware/correlation_id.py" << 'EOF'
-import uuid
-from fastapi import FastAPI, Request
-
-
-def add_correlation_id(app: FastAPI) -> None:
-    @app.middleware("http")
-    async def correlation_id_middleware(request: Request, call_next):
-        request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
-        request.state.request_id = request_id
-
-        response = await call_next(request)
-        response.headers["X-Request-ID"] = request_id
-
-        return response
 EOF
 
 # Base exception
@@ -291,24 +271,6 @@ class Settings(BaseSettings):
 settings = Settings()
 EOF
 
-# Logger
-cat > "$base/src/app/core/logging/logger.py" << 'EOF'
-import logging
-import sys
-
-
-def setup_logging() -> None:
-    logging.basicConfig(
-        level=logging.INFO,
-        format='{"timestamp": "%(asctime)s", "level": "%(levelname)s", "logger": "%(name)s", "message": "%(message)s"}',
-        stream=sys.stdout,
-    )
-
-
-def get_logger(name: str) -> logging.Logger:
-    return logging.getLogger(name)
-EOF
-
 # Base schema
 cat > "$base/src/app/schemas/base.py" << 'EOF'
 from pydantic import BaseModel, ConfigDict
@@ -353,41 +315,7 @@ EOF
 echo "⚙️  Creando archivos de configuración..."
 
 # Dockerfile
-cat > "$base/Dockerfile" << 'EOF'
-FROM python:3.10-slim
-
-WORKDIR /app
-
-# Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
-
-# Copy dependency files
-COPY pyproject.toml uv.lock ./
-
-# Install dependencies
-RUN uv sync --frozen --no-dev
-
-# Copy source code
-COPY src/ ./src/
-
-# Run the application
-CMD ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
-EOF
-
-# .dockerignore
-cat > "$base/.dockerignore" << 'EOF'
-.git
-.gitignore
-.env
-.venv
-__pycache__
-*.pyc
-*.pyo
-.pytest_cache
-.coverage
-htmlcov
-.mypy_cache
-EOF
+sed "s/users-service/$ms_name/g" users-service/Dockerfile > "$base/Dockerfile"
 
 # .env.example
 cat > "$base/.env.example" << 'EOF'
@@ -408,6 +336,7 @@ version = "0.1.0"
 description = "Microservice"
 requires-python = ">=3.10"
 dependencies = [
+    "backend-common",
     "fastapi[standard]>=0.115.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.6.0",
@@ -418,7 +347,10 @@ dependencies = [
     "uvicorn>=0.32.0",
 ]
 
-[project.optional-dependencies]
+[tool.uv.sources]
+backend-common = { path = "../shared/_lib", editable = true }
+
+[dependency-groups]
 dev = [
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
@@ -488,7 +420,7 @@ echo "📂 Estructura:"
 echo "   $base/"
 echo "   ├── src/app/          → Código fuente"
 echo "   │   ├── api/          → HTTP layer"
-echo "   │   ├── core/         → Config, exceptions, logging"
+echo "   │   ├── core/         → Config, exceptions"
 echo "   │   ├── integrations/ → External services"
 echo "   │   ├── models/       → SQLModel entities"
 echo "   │   ├── services/     → Domain logic (DDD)"

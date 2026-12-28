@@ -4,7 +4,7 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPORT="$ROOT/audit-report.txt"
-SERVICES=(users catalog properties analytics)
+PROJECTS=(shared/_lib users-service catalog-service properties-service analytics-service)
 
 section() { printf '\n## %s\n\n' "$1"; }
 
@@ -23,12 +23,13 @@ wiki_links() {
 
 {
   echo "# audit $(date -Iseconds)"
-  for name in "${SERVICES[@]}"; do
-    dir="$ROOT/backend/$name-service"
-    export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/$name"
-    section "$name-service: ruff"
+  for project in "${PROJECTS[@]}"; do
+    dir="$ROOT/backend/$project"
+    name="$(basename "$project")"
+    export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/${name%-service}"
+    section "$project: ruff"
     (cd "$dir" && uvx ruff check src tests --statistics 2>&1 | head -n 25)
-    section "$name-service: pytest (unit)"
+    section "$project: pytest (unit)"
     (cd "$dir" && uv sync --frozen -q && uv run --no-sync pytest -q tests/unit -p no:cacheprovider 2>&1 | tail -n 60)
   done
   section "frontend: eslint"

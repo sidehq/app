@@ -4,9 +4,9 @@ import logging
 
 import pytest
 
-from app.core.logging.context import request_id_ctx, user_id_ctx
-from app.core.logging.formatter import JsonLogFormatter
-from app.core.logging.logger import setup_logging
+from backend_common.logging.context import request_id_ctx, user_id_ctx
+from backend_common.logging.formatter import JsonLogFormatter
+from backend_common.logging.logger import setup_logging
 
 
 @pytest.fixture

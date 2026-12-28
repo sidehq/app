@@ -1,5 +1,5 @@
-from app.core.logging.logger import get_logger
 from app.services.auth.ports.authentication_provider import AuthenticationProvider
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

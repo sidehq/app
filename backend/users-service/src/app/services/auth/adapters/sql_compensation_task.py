@@ -1,9 +1,9 @@
 from fastapi.concurrency import run_in_threadpool
 from sqlmodel import Session
 
-from app.core.logging.logger import get_logger
 from app.models.kc_tasks import KcCompensationTask, KcTaskStatus
 from app.services.auth.schemas.compensation import CreateKcCompensationTask
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

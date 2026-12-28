@@ -2,7 +2,6 @@ import secrets
 
 from app.core.config.settings import settings
 from app.core.exceptions.account import AccountNotFoundError
-from app.core.logging.logger import get_logger
 from app.core.logging.utils import email_hash
 from app.models.account import AccountActionActor, AccountType
 from app.services.shared.helpers.security import hash_token
@@ -14,6 +13,7 @@ from app.services.user.services.get_profile_orchestrator import (
     ProfileApplicationService,
 )
 from app.services.user.services.reactivation_mailer import ReactivationMailer
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

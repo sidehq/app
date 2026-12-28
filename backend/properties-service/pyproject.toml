@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Microservice"
 requires-python = ">=3.10"
 dependencies = [
+    "backend-common",
     "fastapi[standard]>=0.115.0",
     "pydantic>=2.10.0",
     "pydantic-settings>=2.6.0",
@@ -21,6 +22,9 @@ dependencies = [
     "pyjwt>=2.12.1",
     "cryptography>=46.0.5",
 ]
+
+[tool.uv.sources]
+backend-common = { path = "../shared/_lib", editable = true }
 
 [dependency-groups]
 dev = [

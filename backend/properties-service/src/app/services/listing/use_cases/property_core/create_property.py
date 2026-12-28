@@ -6,7 +6,6 @@ from geoalchemy2.shape import from_shape
 from shapely.geometry import Point
 
 from app.core.exceptions.listing import InconsistentLocationError
-from app.core.logging.logger import get_logger
 from app.models.listing import (
     ListingStatus,
     Property,
@@ -19,6 +18,7 @@ from app.services.listing.ports.unit_of_work import ListingUnitOfWork
 from app.services.listing.schemas.listing_schemas import CreatePropertyRequest
 from app.services.shared.helpers.geometry import compute_h3
 from app.services.shared.ports.catalog_gateway import CatalogGateway
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

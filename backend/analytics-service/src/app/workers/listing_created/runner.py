@@ -2,7 +2,6 @@ import asyncio
 
 from sqlmodel import Session
 
-from app.core.logging.logger import get_logger, setup_logging
 from app.db import engine
 from app.integrations.ml.mlflow.model import ModelClient
 from app.services.prediction.adapters.avm_model_adapter import AVMModelAdapter
@@ -11,6 +10,7 @@ from app.services.prediction.adapters.sql_prediction_unit_of_work import (
 )
 from app.services.prediction.use_cases.batch import BatchPrediction
 from app.workers.listing_created.consumer import ListingConsumer
+from backend_common.logging.logger import get_logger, setup_logging
 
 logger = get_logger(__name__)
 

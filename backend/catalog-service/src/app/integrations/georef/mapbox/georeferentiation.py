@@ -11,7 +11,7 @@ from app.core.exceptions.geo_resolution import (
     GeoResolutionNotFoundError,
     GeoResolutionUnavailableError,
 )
-from app.core.logging.logger import get_logger
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

@@ -6,7 +6,6 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
 from app.core.exceptions.storage import StorageMisconfiguredError
-from app.core.logging.logger import get_logger
 from app.models.image import BatchStatus, PropertyImageUploadBatch
 from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
@@ -20,6 +19,7 @@ from app.services.listing.schemas.listing_schemas import (
 )
 from app.services.shared.ports.cache import CachePort
 from app.services.shared.ports.storage import StoragePort
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

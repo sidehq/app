@@ -1,7 +1,7 @@
 ---
 title: Logging del backend
 status: stable
-last-verified: 2026-12-14
+last-verified: 2026-12-28
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -19,14 +19,14 @@ Los 4 servicios loguean igual: una línea JSON por evento en stdout, con `reques
 
 ## Dónde vive
 
-El mismo código, copiado byte a byte en cada servicio, porque `backend/_lib` ([[adr-shared-infra-lib]]) todavía no existe:
+Una sola vez, en el paquete `backend-common` (`backend/shared/_lib/src/backend_common/`, [[adr-shared-infra-lib]]). Cada servicio lo declara como dependencia por path:
 
-- `core/logging/context.py`: los contextvars `request_id_ctx` y `user_id_ctx`.
-- `core/logging/formatter.py`: `JsonLogFormatter`.
-- `core/logging/logger.py`: `setup_logging(service=...)` y `get_logger`.
-- `api/middleware/request_logging.py`: `request_id`, la línea por request y el catch-all.
+- `logging/context.py`: los contextvars `request_id_ctx` y `user_id_ctx`.
+- `logging/formatter.py`: `JsonLogFormatter`.
+- `logging/logger.py`: `setup_logging(service=...)` y `get_logger`.
+- `middleware/request_logging.py`: `request_id`, la línea por request y el catch-all.
 
-Un cambio en uno de estos archivos se copia en los cuatro. SonarCloud los excluye de la detección de duplicados (`.sonarcloud.properties`).
+Un cambio ahí llega a los 4 servicios, y el CI los prueba a todos.
 
 ## Formato
 
@@ -76,17 +76,17 @@ Con JSON en stdout no hace falta cambiar código para recolectar. Cloud Logging 
 
 ## Claims
 
-- `JsonLogFormatter` escribe `severity`, `service`, `request_id` y `user_id` en cada línea y aplana los `extra=` ([formatter.py:25](backend/users-service/src/app/core/logging/formatter.py#L25)).
-- Una clave de `extra=` con el nombre de un campo del formatter se descarta ([formatter.py:13](backend/users-service/src/app/core/logging/formatter.py#L13)).
-- `setup_logging` lee el nivel de `LOG_LEVEL`, con `INFO` por defecto ([logger.py:21](backend/users-service/src/app/core/logging/logger.py#L21)).
-- El access log de uvicorn está apagado ([logger.py:26](backend/users-service/src/app/core/logging/logger.py#L26)).
-- `X-Request-ID` se acepta solo si cumple `[A-Za-z0-9._-]{1,128}` ([request_logging.py:16](backend/users-service/src/app/api/middleware/request_logging.py#L16)).
-- `/v1/health` no deja línea de acceso ([request_logging.py:18](backend/users-service/src/app/api/middleware/request_logging.py#L18)).
-- Una excepción no prevista responde 500 con `code: INTERNAL_ERROR` ([request_logging.py:34](backend/users-service/src/app/api/middleware/request_logging.py#L34)).
-- El nivel de `request_completed` sale del status ([request_logging.py:71](backend/users-service/src/app/api/middleware/request_logging.py#L71)).
+- `JsonLogFormatter` escribe `severity`, `service`, `request_id` y `user_id` en cada línea y aplana los `extra=` ([formatter.py:25](backend/shared/_lib/src/backend_common/logging/formatter.py#L25)).
+- Una clave de `extra=` con el nombre de un campo del formatter se descarta ([formatter.py:13](backend/shared/_lib/src/backend_common/logging/formatter.py#L13)).
+- `setup_logging` lee el nivel de `LOG_LEVEL`, con `INFO` por defecto ([logger.py:21](backend/shared/_lib/src/backend_common/logging/logger.py#L21)).
+- El access log de uvicorn está apagado ([logger.py:26](backend/shared/_lib/src/backend_common/logging/logger.py#L26)).
+- `X-Request-ID` se acepta solo si cumple `[A-Za-z0-9._-]{1,128}` ([request_logging.py:16](backend/shared/_lib/src/backend_common/middleware/request_logging.py#L16)).
+- `/v1/health` no deja línea de acceso ([request_logging.py:18](backend/shared/_lib/src/backend_common/middleware/request_logging.py#L18)).
+- Una excepción no prevista responde 500 con `code: INTERNAL_ERROR` ([request_logging.py:34](backend/shared/_lib/src/backend_common/middleware/request_logging.py#L34)).
+- El nivel de `request_completed` sale del status ([request_logging.py:71](backend/shared/_lib/src/backend_common/middleware/request_logging.py#L71)).
 - `get_current_principal` setea `user_id_ctx` ([auth.py:109](backend/users-service/src/app/api/deps/auth.py#L109)).
 - properties reenvía `X-Request-ID` a catalog y users ([request_headers.py:4](backend/properties-service/src/app/integrations/request_headers.py#L4)).
-- `add_request_logging` se registra antes que `CORSMiddleware` ([main.py:19](backend/users-service/src/app/main.py#L19)).
-- CORS expone `X-Request-ID` al navegador ([main.py:29](backend/users-service/src/app/main.py#L29)).
+- `add_request_logging` se registra antes que `CORSMiddleware` ([main.py:23](backend/users-service/src/app/main.py#L23)).
+- CORS expone `X-Request-ID` al navegador ([main.py:30](backend/users-service/src/app/main.py#L30)).
 - El handler de `BaseError` loguea `ERROR` en 5xx y `WARNING` en 4xx ([exception_handlers.py:77](backend/users-service/src/app/api/handlers/exception_handlers.py#L77)).
 - El worker de Kafka de analytics loguea `CRITICAL` al morir ([runner.py:40](backend/analytics-service/src/app/workers/listing_created/runner.py#L40)).

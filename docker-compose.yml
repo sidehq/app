@@ -352,7 +352,8 @@ services:
 
   # users:
   #   build:
-  #     context: ./backend/users-service
+  #     context: ./backend
+  #     dockerfile: users-service/Dockerfile
   #   depends_on:
   #     users-ms-db:
   #       condition: service_healthy
@@ -385,7 +386,8 @@ services:
 
   # catalog:
   #   build:
-  #     context: ./backend/catalog-service
+  #     context: ./backend
+  #     dockerfile: catalog-service/Dockerfile
   #   depends_on:
   #     catalog-ms-db:
   #       condition: service_healthy
@@ -418,7 +420,8 @@ services:
 
   # properties:
   #   build:
-  #     context: ./backend/properties-service
+  #     context: ./backend
+  #     dockerfile: properties-service/Dockerfile
   #   depends_on:
   #     properties-ms-db:
   #       condition: service_healthy
@@ -453,7 +456,8 @@ services:
 
   # analytics:
   #   build:
-  #     context: ./backend/analytics-service
+  #     context: ./backend
+  #     dockerfile: analytics-service/Dockerfile
   #   depends_on:
   #     analytics-ms-db:
   #       condition: service_healthy

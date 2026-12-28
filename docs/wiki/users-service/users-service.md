@@ -1,7 +1,7 @@
 ---
 title: users-service
 status: draft
-last-verified: 2026-10-18
+last-verified: 2026-12-28
 owners: [users-service]
 related:
   - "[[architecture]]"
@@ -108,7 +108,7 @@ Todo bajo prefijo `/v1`.
 
 - `users-service` define 2 dominios bajo `services/`: `auth` y `user`, más `shared` ([services/](backend/users-service/src/app/services)).
 - El `api_router` incluye `health`, `auth`, `user/account`, `user/profile` y `onboarding` ([api/main.py:3-11](backend/users-service/src/app/api/main.py#L3-L11)).
-- La app monta el router bajo el prefijo `/v1` ([main.py:33](backend/users-service/src/app/main.py#L33)).
+- La app monta el router bajo el prefijo `/v1` ([main.py:35](backend/users-service/src/app/main.py#L35)).
 - El servicio crea y borra usuarios en Keycloak vía `KeycloakAdminClient` ([admin_client.py:48-118](backend/users-service/src/app/integrations/identity_provider/keycloak/admin_client.py#L48-L118)).
 - La sesión usa cookies (`access_token`, `refresh_token`); los action tokens usan Bearer header ([auth.py:46](backend/users-service/src/app/api/deps/auth.py#L46), [action_token.py:6-9](backend/users-service/src/app/api/deps/action_token.py#L6-L9)).
 - El worker de compensación corre in-process vía APScheduler cada 900s ([scheduler.py:19-27](backend/users-service/src/app/core/scheduler.py#L19-L27)).

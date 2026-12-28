@@ -3,9 +3,9 @@ import uuid
 import httpx
 import pytest
 
-from app.core.logging.context import request_id_ctx
 from app.integrations.catalog.catalog_client import CatalogClient
 from app.integrations.request_headers import request_id_headers
+from backend_common.logging.context import request_id_ctx
 
 
 @pytest.fixture

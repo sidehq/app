@@ -16,8 +16,8 @@ from jwt.exceptions import (
 
 from app.core.config.settings import settings
 from app.core.exceptions.auth import UnauthorizedError
-from app.core.logging.context import user_id_ctx
 from app.schemas.principal import Principal
+from backend_common.logging.context import user_id_ctx
 
 _jwks_client = PyJWKClient(settings.KC_JWKS_URL)
 

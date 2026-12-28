@@ -1,4 +1,4 @@
-from app.core.logging.context import request_id_ctx
+from backend_common.logging.context import request_id_ctx
 
 
 def request_id_headers() -> dict[str, str]:

@@ -4,7 +4,6 @@ from functools import partial
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
-from app.core.logging.logger import get_logger
 from app.models.location import Neighborhood
 from app.services.catalog_admin.helpers.db_error_translator import translate_db_error
 from app.services.catalog_admin.ports.unit_of_work import CatalogAdminUnitOfWork
@@ -18,6 +17,7 @@ from app.services.shared.helpers.cache_keys import (
 )
 from app.services.shared.helpers.geometry import geom_to_geojson
 from app.services.shared.ports.cache import CachePort
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

@@ -8,9 +8,9 @@ import pytest
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
 
-from app.api.middleware.request_logging import add_request_logging
-from app.core.logging.context import user_id_ctx
-from app.core.logging.formatter import JsonLogFormatter
+from backend_common.logging.context import user_id_ctx
+from backend_common.logging.formatter import JsonLogFormatter
+from backend_common.middleware.request_logging import add_request_logging
 
 USER_ID = uuid.UUID("00000000-0000-0000-0000-000000000001")
 

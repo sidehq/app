@@ -3,9 +3,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.handlers.exception_handlers import register_exception_handlers
 from app.api.main import api_router
-from app.api.middleware.request_logging import REQUEST_ID_HEADER, add_request_logging
 from app.core.config.settings import settings
-from app.core.logging.logger import setup_logging
+from backend_common.logging.logger import setup_logging
+from backend_common.middleware.request_logging import (
+    REQUEST_ID_HEADER,
+    add_request_logging,
+)
 
 
 def create_app() -> FastAPI:

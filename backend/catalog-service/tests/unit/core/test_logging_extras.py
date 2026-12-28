@@ -5,7 +5,7 @@ import pathlib
 
 import pytest
 
-from app.core.logging.formatter import FORMATTER_FIELDS, RECORD_ATTRS
+from backend_common.logging.formatter import FORMATTER_FIELDS, RECORD_ATTRS
 
 SRC = pathlib.Path(__file__).resolve().parents[3] / "src"
 

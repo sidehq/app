@@ -6,13 +6,14 @@ WORKDIR /app
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
 
 # Copy dependency files
-COPY pyproject.toml uv.lock ./
+COPY shared/_lib /shared/_lib
+COPY catalog-service/pyproject.toml catalog-service/uv.lock ./
 
 # Install dependencies
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --no-editable
 
 # Copy source code
-COPY src/ ./src/
+COPY catalog-service/src/ ./src/
 
 ENV PYTHONPATH=/app/src
 

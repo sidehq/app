@@ -1,0 +1,25 @@
+[project]
+name = "backend-common"
+version = "0.1.0"
+description = "Infra code shared by the backend services"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.115.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "httpx>=0.28.0",
+    "ruff==0.17.1",
+]
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/backend_common"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

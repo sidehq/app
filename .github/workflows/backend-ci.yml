@@ -25,6 +25,7 @@ jobs:
     outputs:
       # Manual run or shared config changed → all services; otherwise only those touched.
       services: ${{ (github.event_name == 'workflow_dispatch' || steps.filter.outputs.shared == 'true') && '["analytics-service","catalog-service","properties-service","users-service"]' || steps.filter.outputs.changes }}
+      shared: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.shared == 'true' }}
     steps:
       # paths-filter needs the repo on push.
       - name: Checkout
@@ -41,6 +42,8 @@ jobs:
           filters: |
             shared:
               - 'backend/ruff.toml'
+              - 'backend/.dockerignore'
+              - 'backend/shared/**'
               - '.github/workflows/backend-ci.yml'
               - '.github/workflows/_backend-lint-unit-tests.yml'
               - '.github/workflows/_backend-build-push-image.yml'
@@ -64,9 +67,16 @@ jobs:
     with:
       path: backend/${{ matrix.service }}
 
+  shared_lib:
+    needs: changes
+    if: needs.changes.outputs.shared == 'true'
+    uses: ./.github/workflows/_backend-lint-unit-tests.yml
+    with:
+      path: backend/shared/_lib
+
   back-ci-ok:
     if: always()
-    needs: [changes, lint_and_test]
+    needs: [changes, lint_and_test, shared_lib]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

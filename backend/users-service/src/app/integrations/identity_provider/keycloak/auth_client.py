@@ -5,10 +5,10 @@ from keycloak import KeycloakOpenID
 from app.core.exceptions.identity_provider import (
     IdentityProviderMisconfiguredError,
 )
-from app.core.logging.logger import get_logger
 from app.integrations.identity_provider.keycloak.mappers.error_mapper import (
     translate_keycloak_error,
 )
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

@@ -17,7 +17,6 @@ from app.api.deps.user_use_cases import (
     get_user_interests_uc,
     resolve_accounts_bulk_uc,
 )
-from app.core.logging.logger import get_logger
 from app.schemas.common import Principal
 from app.services.auth.schemas.tokens import RefreshToken
 from app.services.auth.use_cases.logout import LogoutUseCase
@@ -42,6 +41,7 @@ from app.services.user.use_cases.account.request_account_reactivation import (
 from app.services.user.use_cases.account.resolve_accounts_bulk import (
     ResolveAccountsBulkUseCase,
 )
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 
