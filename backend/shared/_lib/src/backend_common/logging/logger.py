@@ -2,7 +2,7 @@ import logging
 import logging.config
 import os
 
-from app.core.logging.formatter import JsonLogFormatter
+from backend_common.logging.formatter import JsonLogFormatter
 
 
 def setup_logging(*, service: str) -> None:
@@ -22,7 +22,7 @@ def setup_logging(*, service: str) -> None:
             "loggers": {
                 # Uvicorn installs its own plain-text handlers; route its logs through the JSON one.
                 "uvicorn": {"handlers": [], "propagate": True},
-                # Replaced by the request log in api/middleware/request_logging.
+                # Replaced by the request log in middleware/request_logging.
                 "uvicorn.access": {"handlers": [], "propagate": False, "level": "WARNING"},
             },
         }

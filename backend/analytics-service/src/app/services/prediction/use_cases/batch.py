@@ -3,7 +3,6 @@ from functools import partial
 
 from fastapi.concurrency import run_in_threadpool
 
-from app.core.logging.logger import get_logger
 from app.models.prediction import SourceType
 from app.services.prediction.helpers.record_builder import build_prediction_record
 from app.services.prediction.ports.model_gateway import ModelGateway
@@ -12,6 +11,7 @@ from app.services.prediction.schemas.prediction import (
     BatchPredictionResult,
     PredictionRequest,
 )
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

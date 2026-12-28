@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna de catalog-service
 status: stable
-last-verified: 2026-12-14
+last-verified: 2026-12-28
 owners: [catalog-service]
 related:
   - "[[architecture]]"
@@ -33,8 +33,6 @@ src/app/
 │   │   └── upload_validation.py
 │   ├── handlers/
 │   │   └── exception_handlers.py
-│   ├── middleware/
-│   │   └── request_logging.py
 │   └── routes/
 │       ├── health.py
 │       ├── countries.py
@@ -45,8 +43,7 @@ src/app/
 ├── core/
 │   ├── config/settings.py      # DB, Redis, Keycloak, cache TTLs, h3 res, Overpass timeout
 │   ├── exceptions/             # base, cache, catalog_admin, geo_catalog, geo_resolution, validation
-│   ├── files/                  # policies, validators (upload constraints)
-│   └── logging/
+│   └── files/                  # policies, validators (upload constraints)
 ├── db/
 ├── integrations/
 │   ├── cache/redis/cache.py    # CacheClient (lib infra)
@@ -213,7 +210,7 @@ Familias en `core/exceptions/`:
 
 ## Claims
 
-- El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/catalog-service/src/app/api/middleware/request_logging.py)).
+- El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/shared/_lib/src/backend_common/middleware/request_logging.py)).
 - Un token malformado responde 401, no 500 ([auth.py:59](backend/catalog-service/src/app/api/deps/auth.py#L59)).
 - Los orígenes CORS salen de `CORS_ORIGINS`, con los de local por defecto ([settings.py:40](backend/catalog-service/src/app/core/config/settings.py#L40)).
 - El layout sigue el hex pattern del backend con 3 dominios paralelos: `catalog_admin`, `geo_catalog`, `geo_resolution` ([services/](backend/catalog-service/src/app/services)).

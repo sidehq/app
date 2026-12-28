@@ -8,4 +8,4 @@ ignore = ["BLE001", "S110"]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [lint.isort]
-known-first-party = ["app"]
+known-first-party = ["app", "backend_common"]

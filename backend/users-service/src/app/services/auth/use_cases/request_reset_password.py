@@ -1,7 +1,6 @@
 import secrets
 
 from app.core.config.settings import settings
-from app.core.logging.logger import get_logger
 from app.core.logging.utils import email_hash
 from app.services.auth.ports.unit_of_work import AuthUnitOfWork
 from app.services.auth.services.reset_password_mailer import ResetPasswordMailer
@@ -9,6 +8,7 @@ from app.services.shared.helpers.security import hash_token
 from app.services.shared.helpers.url_builder import build_redirect_url
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_keys import reset_password_cache_key
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

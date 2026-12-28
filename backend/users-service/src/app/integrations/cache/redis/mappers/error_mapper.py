@@ -6,7 +6,7 @@ from redis.exceptions import (
     TimeoutError,
 )
 
-from app.core.logging.logger import get_logger
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

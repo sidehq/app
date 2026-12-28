@@ -1,8 +1,8 @@
 import time
 import uuid
 
-from app.core.logging.logger import get_logger
 from app.services.shared.ports.account_reader import AccountReaderPort
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

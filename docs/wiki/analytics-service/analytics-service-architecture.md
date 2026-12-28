@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna de analytics-service
 status: draft
-last-verified: 2026-12-14
+last-verified: 2026-12-28
 owners: [analytics-service]
 related:
   - "[[architecture]]"
@@ -34,18 +34,15 @@ src/app/
 │   │   └── prediction.py     # lru_cache model/adapter, get_uow, get_online_prediction_uc
 │   ├── handlers/
 │   │   └── exception_handlers.py
-│   ├── middleware/
-│   │   └── request_logging.py
 │   └── routes/
 │       ├── health.py
 │       └── predict.py        # POST /predict → OnlinePrediction
 ├── core/
 │   ├── config/settings.py    # DATABASE_ANALYTICS_URL, REDIS_URL, KC_JWKS_URL, KC_ISSUER, OIDC_AUDIENCE
-│   ├── exceptions/
-│   │   ├── base.py
-│   │   ├── auth.py           # UnauthorizedError, ForbiddenError
-│   │   └── prediction.py     # PredictionPersistenceError
-│   └── logging/
+│   └── exceptions/
+│       ├── base.py
+│       ├── auth.py           # UnauthorizedError, ForbiddenError
+│       └── prediction.py     # PredictionPersistenceError
 ├── db/                       # session, engine
 ├── integrations/
 │   ├── cache/redis/          # cliente Redis (scaffolded)
@@ -169,7 +166,7 @@ Jerarquía en `core/exceptions/`:
 
 ## Middleware
 
-Uno propio: **request_logging** ([api/middleware/request_logging.py](backend/analytics-service/src/app/api/middleware/request_logging.py)), registrado con `add_request_logging(app)` en `main.py`. Asigna el `request_id`, escribe una línea JSON por request y responde el 500 de las excepciones no previstas. Es común a los 4 servicios: ver [[backend-logging]].
+Uno, de la lib compartida: **request_logging** ([backend_common/middleware/request_logging.py](backend/shared/_lib/src/backend_common/middleware/request_logging.py)), registrado con `add_request_logging(app)` en `main.py`. Asigna el `request_id`, escribe una línea JSON por request y responde el 500 de las excepciones no previstas. Es común a los 4 servicios: ver [[backend-logging]].
 
 ## Workers
 
@@ -191,7 +188,7 @@ Ver [[analytics-service-kafka-consumer]] para el detalle.
 
 ## Claims
 
-- El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/analytics-service/src/app/api/middleware/request_logging.py)).
+- El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/shared/_lib/src/backend_common/middleware/request_logging.py)).
 - Un token malformado responde 401, no 500 ([auth.py:43](backend/analytics-service/src/app/api/deps/auth.py#L43)).
 - `api/deps/` tiene tres archivos: `auth.py` (JWT), `db.py` (session), `prediction.py` (model + UoW + UC); `__init__.py` vacío.
 - En el path HTTP, `ModelClient` y `AVMModelAdapter` se instancian con `@lru_cache(maxsize=1)` en `api/deps/prediction.py` — singleton por proceso uvicorn ([deps/prediction.py](backend/analytics-service/src/app/api/deps/prediction.py)).

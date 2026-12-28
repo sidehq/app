@@ -3,12 +3,12 @@ from functools import partial
 
 from fastapi.concurrency import run_in_threadpool
 
-from app.core.logging.logger import get_logger
 from app.models.account import OnboardingStep
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_invalidation import invalidate_current_user_cache
 from app.services.user.helpers.current_profile_reader import CurrentProfileReader
 from app.services.user.ports.unit_of_work import UserUnitOfWork
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

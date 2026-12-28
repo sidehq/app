@@ -1,7 +1,7 @@
 ---
 title: Runbook — users-service local dev
 status: draft
-last-verified: 2026-10-24
+last-verified: 2026-12-28
 owners: [users-service]
 related:
   - "[[users-service]]"
@@ -178,7 +178,7 @@ docker logs $(docker ps -qf name=keycloak) -f
 - `FRONT_BASE_URL` vale `http://localhost:8080` en `.env.dev` ([.env.dev:41](backend/users-service/.env.dev#L41)).
 - `up_dev_env.sh` exporta el `.env.local` de cada servicio, si existe, antes de lanzarlo ([up_dev_env.sh:43](up_dev_env.sh#L43)).
 - `FRONT_BASE_URL` es obligatorio: el settings lanza `RuntimeError` si falta ([settings.py:9-11](backend/users-service/src/app/core/config/settings.py#L9-L11)).
-- La app monta el router bajo `/v1` e incluye el health router ([main.py:33](backend/users-service/src/app/main.py#L33), [api/main.py:3-11](backend/users-service/src/app/api/main.py#L3-L11)).
+- La app monta el router bajo `/v1` e incluye el health router ([main.py:35](backend/users-service/src/app/main.py#L35), [api/main.py:3-11](backend/users-service/src/app/api/main.py#L3-L11)).
 - Hay 6 migraciones y 40 archivos de test al 2026-05-28 ([migrations/versions/](backend/users-service/src/app/migrations/versions), [tests/](backend/users-service/tests)).
 - Las dependencias clave: `apscheduler`, `python-keycloak`, `aiosmtplib`, `jinja2`, `boto3`, `redis[hiredis]` ([pyproject.toml:7-28](backend/users-service/pyproject.toml#L7-L28)).
 - `api/deps/auth.py`, `api/deps/shared/db.py` y `core/config/settings.py` leen `KC_JWKS_URL`, `KC_ISSUER`, `OIDC_AUDIENCE`, `DATABASE_URL` y `FRONT_BASE_URL` al importarse; `tests/unit/conftest.py` les da valores ficticios con `os.environ.setdefault` para que los unit tests corran sin entorno ([tests/unit/conftest.py](backend/users-service/tests/unit/conftest.py)).

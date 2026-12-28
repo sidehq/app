@@ -11,7 +11,6 @@ from requests.exceptions import ConnectionError, HTTPError, Timeout
 
 from app.core.config.settings import settings
 from app.core.exceptions.geo_resolution import GeoResolutionUnavailableError
-from app.core.logging.logger import get_logger
 from app.integrations.georef.pois.category_map import (
     AMENITY_TAGS,
     HEALTHCARE_TAGS,
@@ -19,6 +18,7 @@ from app.integrations.georef.pois.category_map import (
     PUBLIC_TRANSPORT_TAGS,
     SHOP_TAGS,
 )
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

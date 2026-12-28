@@ -14,11 +14,11 @@ from app.core.exceptions.identity_provider import (
     IdentityProviderUnavailableError,
 )
 from app.core.exceptions.validation import BadRequestError
-from app.core.logging.logger import get_logger
 from app.integrations._utils import (
     get_keycloak_error_text,
     get_keycloak_status,
 )
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

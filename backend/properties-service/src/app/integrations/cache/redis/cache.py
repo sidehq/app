@@ -5,8 +5,8 @@ from typing import Any
 from redis import asyncio as aioredis
 
 from app.core.exceptions.cache import CacheMisconfiguredError
-from app.core.logging.logger import get_logger
 from app.integrations.cache.redis.mappers.error_mapper import log_cache_error
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

@@ -18,6 +18,10 @@ case "$rel" in
     printf -v target '%q' "${rel#backend/"$svc"/}"
     cmd="cd /workspace/backend/$svc && uvx ruff check --output-format concise $target"
     ;;
+  backend/shared/_lib/*.py)
+    printf -v target '%q' "${rel#backend/shared/_lib/}"
+    cmd="cd /workspace/backend/shared/_lib && uvx ruff check --output-format concise $target"
+    ;;
   *) exit 0 ;;
 esac
 

@@ -4,13 +4,13 @@ from app.core.config.settings import settings
 from app.core.exceptions.storage import StorageMisconfiguredError
 from app.core.files.policies import PROPERTIES_BULK_UPLOAD_POLICY
 from app.core.files.validators import validate_file_extension
-from app.core.logging.logger import get_logger
 from app.schemas.principal import Principal
 from app.services.admin.schemas.admin_schemas import (
     BulkUploadUrlRequest,
     BulkUploadUrlResponse,
 )
 from app.services.shared.ports.storage import StoragePort
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

@@ -3,7 +3,6 @@ import uuid
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions.base import BaseError
-from app.core.logging.logger import get_logger
 from app.core.logging.utils import email_hash
 from app.models.account import Account, OnboardingStep
 from app.models.kc_tasks import KcTaskType
@@ -16,6 +15,7 @@ from app.services.shared.db.db_error_translator import DbErrorTranslator
 from app.services.shared.policies.account_email_availability_policy import (
     AccountEmailAvailabilityPolicy,
 )
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

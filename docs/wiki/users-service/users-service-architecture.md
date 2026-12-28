@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna de users-service
 status: draft
-last-verified: 2026-12-14
+last-verified: 2026-12-28
 owners: [users-service]
 related:
   - "[[architecture]]"
@@ -33,7 +33,6 @@ src/app/
 │   │   └── shared/                 # providers de infra (lru_cache): cache, db, email, identity_provider, storage
 │   ├── http/cookies.py             # set/delete auth cookies
 │   ├── handlers/exception_handlers.py
-│   ├── middleware/request_logging.py
 │   └── routes/{auth,onboarding,health}.py, routes/user/{account,profile}.py
 ├── core/
 │   ├── config/settings.py          # FRONT_BASE_URL, TTLs, ADMIN_ROLE
@@ -41,7 +40,7 @@ src/app/
 │   ├── files/{policies,validators}.py  # validación de uploads
 │   ├── scheduler.py                # APScheduler lifespan → worker
 │   ├── security.py
-│   └── logging/
+│   └── logging/             # solo utils.py (email_hash)
 ├── integrations/
 │   ├── identity_provider/keycloak/{admin_client,auth_client}.py
 │   ├── storage/minio/storage.py
@@ -113,7 +112,7 @@ Jerarquía amplia en `core/exceptions/`: `base`, `auth`, `account`, `user`, `ide
 
 ## Claims
 
-- El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/users-service/src/app/api/middleware/request_logging.py)).
+- El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/shared/_lib/src/backend_common/middleware/request_logging.py)).
 - Los providers de infra con `lru_cache` viven en `api/deps/shared/` (`cache`, `db`, `email`, `identity_provider`, `storage`) ([deps/shared/](backend/users-service/src/app/api/deps/shared)).
 - `account_id` de `accounts` es el UUID generado por Keycloak (se usa como PK) ([register_account.py:77-84](backend/users-service/src/app/services/auth/use_cases/register_account.py#L77-L84)).
 - Hay 9 tablas: accounts, user_profile, company_profile, user_consents, onboarding_completions, user_interest, user_neighborhood_interest, user_property_type_interest, kc_compensation_tasks ([models/](backend/users-service/src/app/models)).

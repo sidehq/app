@@ -6,13 +6,17 @@ WORKDIR /app
 COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /bin/uv
 
 # Copy dependency files
-COPY pyproject.toml uv.lock ./
+COPY shared/_lib /shared/_lib
+COPY analytics-service/pyproject.toml analytics-service/uv.lock ./
 
 # Install dependencies
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --no-build --no-install-project --no-install-package backend-common
+RUN uv build --wheel --out-dir /tmp/dist /shared/_lib \
+    && uv pip install --no-deps --no-build /tmp/dist/*.whl \
+    && rm -rf /tmp/dist
 
 # Copy source code
-COPY src/ ./src/
+COPY analytics-service/src/ ./src/
 
 ENV PYTHONPATH=/app/src
 

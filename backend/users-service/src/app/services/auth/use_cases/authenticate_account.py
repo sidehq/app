@@ -1,9 +1,9 @@
-from app.core.logging.logger import get_logger
 from app.core.logging.utils import email_hash
 from app.services.auth.ports.authentication_provider import AuthenticationProvider
 from app.services.auth.schemas.login import AccountLogin
 from app.services.auth.schemas.tokens import AuthTokens
 from app.services.shared.policies.active_account_policy import AccountActivePolicy
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

@@ -6,7 +6,6 @@ import h3
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
-from app.core.logging.logger import get_logger
 from app.models.location import FetchZone
 from app.services.geo_resolution.helpers.cache_keys import (
     cache_key_fetch_zone,
@@ -15,6 +14,7 @@ from app.services.geo_resolution.helpers.cache_keys import (
 from app.services.geo_resolution.ports.poi.gateway import PoiProviderGateway
 from app.services.geo_resolution.ports.unit_of_work import GeoResolutionUnitOfWork
 from app.services.shared.ports.cache import CachePort
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 

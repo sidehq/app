@@ -2,7 +2,7 @@ import json
 import logging
 from datetime import datetime, timezone
 
-from app.core.logging.context import request_id_ctx, user_id_ctx
+from backend_common.logging.context import request_id_ctx, user_id_ctx
 
 # Attributes logging puts on every record, plus uvicorn's ANSI copy of the message.
 RECORD_ATTRS = frozenset(

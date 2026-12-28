@@ -9,7 +9,6 @@ from app.core.exceptions.listing import (
     PropertyNotFoundError,
     PropertyNotReadyForPromotionError,
 )
-from app.core.logging.logger import get_logger
 from app.models.listing import ListingStatus
 from app.models.promotion import PromotedListing
 from app.schemas.principal import Principal
@@ -22,6 +21,7 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)
 
