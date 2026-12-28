@@ -71,8 +71,8 @@ from app.api.deps.shared.identity_provider import (
     get_identity_provider,
 )
 from app.main import create_app
-from app.schemas.common import Principal
 from app.services.auth.schemas.tokens import AuthTokens
+from backend_common.auth.principal import Principal
 
 # =============================================================================
 # FIXTURES DE BASE DE DATOS
@@ -260,13 +260,11 @@ def authenticated_principal():
     - sub: Subject (ID del usuario) - es un UUID
     - email: Email del usuario
     - email_verified: Si el email esta verificado
-    - scope: Permisos/roles del usuario
     """
     return Principal(
         sub=uuid.uuid4(),  # Se sobreescribe en cada test si es necesario
         email="test@example.com",
         email_verified=True,
-        scope=[],
     )
 
 

@@ -10,10 +10,10 @@ from app.core.exceptions.listing import (
     SetVisibilityError,
 )
 from app.models.listing import ListingStatus
-from app.schemas.principal import Principal
 from app.services.listing.use_cases.property_core.set_property_visibility import (
     SetPropertyVisibilityUseCase,
 )
+from backend_common.auth.principal import Principal
 
 PROP_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 OWNER_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")

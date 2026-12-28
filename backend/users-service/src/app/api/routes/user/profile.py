@@ -11,7 +11,6 @@ from app.api.deps.user_use_cases import (
     get_update_current_profile_photo_uc,
     get_update_current_profile_uc,
 )
-from app.schemas.common import Principal
 from app.services.user.schemas.current import CurrentUserProfileOut
 from app.services.user.schemas.photo import PhotoUploadOut
 from app.services.user.schemas.update import UpdateRequest
@@ -25,6 +24,7 @@ from app.services.user.use_cases.profile.update_current_profile import (
 from app.services.user.use_cases.profile.upload_profile_photo import (
     UpdateCurrentProfilePhotoUseCase,
 )
+from backend_common.auth.principal import Principal
 
 router = APIRouter(prefix="/users", tags=["users"])
 

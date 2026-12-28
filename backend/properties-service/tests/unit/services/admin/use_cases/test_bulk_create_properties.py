@@ -10,10 +10,10 @@ from app.core.exceptions.listing import (
     BulkJobNotFoundError,
     RetryOfRetryNotAllowedError,
 )
-from app.schemas.principal import Principal
 from app.services.admin.use_cases.bulk_create_properties import (
     BulkCreatePropertiesUseCase,
 )
+from backend_common.auth.principal import Principal
 
 PRINCIPAL = Principal(sub=uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"))
 ORIGINAL_JOB_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")

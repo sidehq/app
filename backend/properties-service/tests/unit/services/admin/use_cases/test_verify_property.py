@@ -10,7 +10,6 @@ from app.core.exceptions.listing import (
     SetVisibilityError,
 )
 from app.models.listing import VerificationStatus
-from app.schemas.principal import Principal
 from app.services.admin.schemas.admin_schemas import VerifyPropertyRequest
 from app.services.admin.use_cases.moderation.verify import VerifyPropertyUseCase
 from app.services.shared.helpers.cache_keys import (
@@ -18,6 +17,7 @@ from app.services.shared.helpers.cache_keys import (
     client_properties,
     map_h3_cell,
 )
+from backend_common.auth.principal import Principal
 
 PROP_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 OWNER_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")

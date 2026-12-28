@@ -12,7 +12,6 @@ from app.core.exceptions.listing import (
     BatchNotFoundError,
 )
 from app.models.image import BatchStatus, PropertyImage
-from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
 from app.services.listing.helpers.property_guard import get_owned_property_for_update
 from app.services.listing.helpers.verification_guard import degrade_verification
@@ -24,6 +23,7 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+from backend_common.auth.principal import Principal
 from backend_common.exceptions.storage import StorageMisconfiguredError
 from backend_common.logging.logger import get_logger
 

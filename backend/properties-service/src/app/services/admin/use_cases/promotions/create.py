@@ -11,7 +11,6 @@ from app.core.exceptions.listing import (
 )
 from app.models.listing import ListingStatus
 from app.models.promotion import PromotedListing
-from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
 from app.services.admin.schemas.admin_schemas import CreatePromotionRequest
 from app.services.shared.helpers.cache_keys import (
@@ -21,6 +20,7 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+from backend_common.auth.principal import Principal
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

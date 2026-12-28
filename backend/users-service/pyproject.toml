@@ -5,17 +5,13 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "backend-common[redis,s3]",
+    "backend-common[redis,s3,auth]",
     "alembic>=1.17.2",
     "apscheduler>=3.11.2",
     "fastapi[standard]>=0.126.0",
     "filetype>=1.2.0",
     "psycopg2-binary>=2.9.11",
     "pydantic>=2.12.5",
-    # cryptography la necesita PyJWT para RS256 y hasta ahora llegaba solo por
-    # transitividad de otro paquete. Va explicita.
-    "pyjwt>=2.10.1",
-    "cryptography>=46.0.5",
     "python-dotenv>=1.2.1",
     "python-keycloak>=5.8.1",
     "sqlmodel>=0.0.27",

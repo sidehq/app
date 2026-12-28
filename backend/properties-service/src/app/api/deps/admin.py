@@ -13,7 +13,6 @@ from app.api.deps.listing import (
     get_users_gateway,
 )
 from app.db import engine
-from app.schemas.principal import Principal
 from app.services.admin.adapters.sql_unit_of_work import SqlAdminUnitOfWork
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
 from app.services.admin.use_cases.bulk_create_properties import (
@@ -39,6 +38,7 @@ from app.services.admin.use_cases.request_bulk_upload_url import (
 from app.services.shared.ports.cache import CachePort
 from app.services.shared.ports.storage import StoragePort
 from app.workers.bulk_create_properties_worker import BulkCreatePropertiesWorker
+from backend_common.auth.principal import Principal
 
 logger = logging.getLogger(__name__)
 

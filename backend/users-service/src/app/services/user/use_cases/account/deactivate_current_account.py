@@ -1,10 +1,10 @@
 from datetime import datetime, timezone
 
 from app.models.account import AccountActionActor, AccountDeactivationReason
-from app.schemas.common import Principal
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_keys import account_cache_key, profile_cache_key
 from app.services.user.ports.unit_of_work import UserUnitOfWork
+from backend_common.auth.principal import Principal
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

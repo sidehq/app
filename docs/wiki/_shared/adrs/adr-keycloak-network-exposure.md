@@ -1,7 +1,7 @@
 ---
 title: ADR-0010 — Keycloak sin exposición pública; la gestión de roles pasa por users-service
 status: stable
-last-verified: 2026-12-02
+last-verified: 2026-12-28
 owners: [_shared, users-service]
 related:
   - "[[adr-auth-keycloak-jwt]]"
@@ -72,4 +72,4 @@ Además el admin del negocio necesita gestionar moderadores y otros roles, y no 
 - El cliente de Admin de Keycloak de users-service crea cuentas, fija passwords y borra cuentas, pero no asigna roles ([admin_client.py](backend/users-service/src/app/integrations/identity_provider/keycloak/admin_client.py)).
 - El login de users-service obtiene tokens con email y password contra Keycloak, sin redirect del navegador ([auth_client.py:45](backend/users-service/src/app/integrations/identity_provider/keycloak/auth_client.py#L45)).
 - catalog, properties y analytics declaran `KC_JWKS_URL` en su configuración ([catalog settings.py:14](backend/catalog-service/src/app/core/config/settings.py#L14), [properties settings.py:15](backend/properties-service/src/app/core/config/settings.py#L15), [analytics settings.py:8](backend/analytics-service/src/app/core/config/settings.py#L8)).
-- El acceso admin se decide por el realm role `admin` en `realm_access.roles` del JWT ([properties auth.py:93](backend/properties-service/src/app/api/deps/auth.py#L93)).
+- El acceso admin se decide por el realm role `admin` en `realm_access.roles` del JWT ([jwt_auth.py:103](backend/shared/_lib/src/backend_common/auth/jwt_auth.py#L103)).

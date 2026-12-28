@@ -10,10 +10,11 @@ dependencies = [
 [project.optional-dependencies]
 redis = ["redis[hiredis]>=7.1.0"]
 s3 = ["boto3>=1.42.24"]
+auth = ["pyjwt>=2.10.1", "cryptography>=46.0.5", "pydantic[email]>=2.10.0"]
 
 [dependency-groups]
 dev = [
-    "backend-common[redis,s3]",
+    "backend-common[redis,s3,auth]",
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
     "httpx>=0.28.0",

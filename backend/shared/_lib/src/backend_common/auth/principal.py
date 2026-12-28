@@ -1,11 +1,11 @@
 import uuid
 
-from pydantic import EmailStr, Field
-
-from app.schemas.base import StrictBase
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
-class Principal(StrictBase):
+class Principal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     sub: uuid.UUID
     email: EmailStr | None = None
     email_verified: bool = False

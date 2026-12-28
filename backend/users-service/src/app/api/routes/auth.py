@@ -18,9 +18,6 @@ from app.api.deps.auth_use_cases import (
     get_reset_password_uc,
 )
 from app.api.http.cookies import delete_auth_cookies, set_auth_cookies
-
-# Schemas
-from app.schemas.common import Principal
 from app.services.auth.schemas.login import AccountLogin
 from app.services.auth.schemas.passwords import ChangePassword, ResetPassword
 from app.services.auth.schemas.registration import RegisterRequest, RegisterResponse
@@ -38,6 +35,9 @@ from app.services.auth.use_cases.register_account import RegisterAccountUseCase
 from app.services.auth.use_cases.request_reset_password import (
     RequestResetPasswordUseCase,
 )
+
+# Schemas
+from backend_common.auth.principal import Principal
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

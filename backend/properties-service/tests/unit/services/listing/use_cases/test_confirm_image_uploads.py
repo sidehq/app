@@ -12,10 +12,10 @@ from app.core.exceptions.listing import (
 )
 from app.models.image import BatchStatus
 from app.models.listing import VerificationStatus
-from app.schemas.principal import Principal
 from app.services.listing.use_cases.images.confirm_image_uploads import (
     ConfirmImageUploadsUseCase,
 )
+from backend_common.auth.principal import Principal
 from backend_common.exceptions.storage import StorageMisconfiguredError
 
 PROP_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")

@@ -9,7 +9,6 @@ from app.core.exceptions.listing import (
     SetVisibilityError,
 )
 from app.models.listing import ListingStatus
-from app.schemas.principal import Principal
 from app.services.admin.use_cases.moderation.set_status import SetPropertyStatusUseCase
 from app.services.shared.helpers.cache_keys import (
     cache_property,
@@ -18,6 +17,7 @@ from app.services.shared.helpers.cache_keys import (
     feed_ads_global,
     map_h3_cell,
 )
+from backend_common.auth.principal import Principal
 
 PROP_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 OWNER_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")

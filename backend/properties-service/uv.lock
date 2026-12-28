@@ -72,6 +72,11 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+auth = [
+    { name = "cryptography" },
+    { name = "pydantic", extra = ["email"] },
+    { name = "pyjwt" },
+]
 redis = [
     { name = "redis", extra = ["hiredis"] },
 ]
@@ -82,13 +87,16 @@ s3 = [
 [package.metadata]
 requires-dist = [
     { name = "boto3", marker = "extra == 's3'", specifier = ">=1.42.24" },
+    { name = "cryptography", marker = "extra == 'auth'", specifier = ">=46.0.5" },
     { name = "fastapi", specifier = ">=0.115.0" },
+    { name = "pydantic", extras = ["email"], marker = "extra == 'auth'", specifier = ">=2.10.0" },
+    { name = "pyjwt", marker = "extra == 'auth'", specifier = ">=2.10.1" },
     { name = "redis", extras = ["hiredis"], marker = "extra == 'redis'", specifier = ">=7.1.0" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "backend-common", extras = ["redis", "s3"] },
+    { name = "backend-common", extras = ["redis", "s3", "auth"] },
     { name = "httpx", specifier = ">=0.28.0" },
     { name = "pytest", specifier = ">=8.3.0" },
     { name = "pytest-asyncio", specifier = ">=0.24.0" },
@@ -1314,15 +1322,13 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },
-    { name = "backend-common", extra = ["redis", "s3"] },
-    { name = "cryptography" },
+    { name = "backend-common", extra = ["auth", "redis", "s3"] },
     { name = "fastapi", extra = ["standard"] },
     { name = "geoalchemy2" },
     { name = "h3" },
     { name = "psycopg2-binary" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
-    { name = "pyjwt" },
     { name = "shapely" },
     { name = "sqlmodel" },
     { name = "uvicorn" },
@@ -1340,15 +1346,13 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.14.0" },
-    { name = "backend-common", extras = ["redis", "s3"], editable = "../shared/_lib" },
-    { name = "cryptography", specifier = ">=46.0.5" },
+    { name = "backend-common", extras = ["redis", "s3", "auth"], editable = "../shared/_lib" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.115.0" },
     { name = "geoalchemy2", specifier = ">=0.15.0" },
     { name = "h3", specifier = ">=4.0.0" },
     { name = "psycopg2-binary", specifier = ">=2.9.10" },
     { name = "pydantic", specifier = ">=2.10.0" },
     { name = "pydantic-settings", specifier = ">=2.6.0" },
-    { name = "pyjwt", specifier = ">=2.12.1" },
     { name = "shapely", specifier = ">=2.0.0" },
     { name = "sqlmodel", specifier = ">=0.0.22" },
     { name = "uvicorn", specifier = ">=0.32.0" },

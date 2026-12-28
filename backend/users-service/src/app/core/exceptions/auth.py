@@ -33,15 +33,6 @@ class MissingCookieException(BaseError):
             cause=cause,
         )
 
-class InvalidTokenException(BaseError):
-    def __init__(self, *, detail: str | None = None, cause: Exception | None = None):
-        super().__init__(
-            message="Invalid authentication token",
-            code="INVALID_TOKEN",
-            context={"detail": detail},
-            cause=cause,
-        )
-
 class SamePasswordNotAllowedError(BaseError):
     def __init__(self, *, detail: str | None = None, cause: Exception | None = None):
         super().__init__(

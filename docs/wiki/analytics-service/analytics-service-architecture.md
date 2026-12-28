@@ -29,7 +29,7 @@ Hex pattern estándar del backend con dos dominios (`prediction` activo, `market
 src/app/
 ├── api/
 │   ├── deps/
-│   │   ├── auth.py           # get_current_principal, PyJWKClient
+│   │   ├── auth.py           # get_current_principal (JwtAuth de backend_common)
 │   │   ├── db.py             # get_session (wrapper sobre app.db)
 │   │   └── prediction.py     # lru_cache model/adapter, get_uow, get_online_prediction_uc
 │   ├── handlers/
@@ -41,7 +41,6 @@ src/app/
 │   ├── config/settings.py    # DATABASE_ANALYTICS_URL, REDIS_URL, KC_JWKS_URL, KC_ISSUER, OIDC_AUDIENCE
 │   └── exceptions/
 │       ├── base.py
-│       ├── auth.py           # UnauthorizedError, ForbiddenError
 │       └── prediction.py     # PredictionPersistenceError
 ├── db/                       # session, engine
 ├── integrations/
@@ -50,7 +49,7 @@ src/app/
 │   └── storage/minio/        # cliente MinIO directo (scaffolded)
 ├── models/
 │   └── prediction.py         # SQLModel Prediction + enums
-├── schemas/                  # DTOs base/principal compartidos
+├── schemas/                  # DTOs base compartidos
 ├── services/
 │   ├── prediction/           # dominio activo
 │   ├── market/               # dominio scaffoldeado, vacío
@@ -154,7 +153,7 @@ JWT del usuario llega vía la cookie `access_token` (mismo patrón que catalog/p
 
 Para el flujo server-to-server (Kafka), el `principal` es `SYSTEM_PRINCIPAL_ID` (UUID fijo en settings), no el usuario real. Ver `[[adr-auth-keycloak-jwt]]`.
 
-`api/deps/auth.py` implementa `get_current_principal` — lee cookie `access_token`, valida JWT contra Keycloak vía `PyJWKClient`. `UnauthorizedError` y `ForbiddenError` viven en `core/exceptions/auth.py` (no en el dep). Un token malformado da `UnauthorizedError`: el `DecodeError` que lanza `get_signing_key_from_jwt` al leer el `kid` se atrapa como `InvalidTokenError` (2026-12-14).
+`api/deps/auth.py` arma `get_current_principal` con `JwtAuth` (`backend_common`) — lee cookie `access_token`, valida JWT contra Keycloak vía `PyJWKClient`. `UnauthorizedError` y `ForbiddenError` viven en `backend_common/exceptions/auth.py`. Un token malformado da `UnauthorizedError`: el `DecodeError` que lanza `get_signing_key_from_jwt` al leer el `kid` se atrapa como `InvalidTokenError` (2026-12-14).
 
 ## Errores y exception handling
 
@@ -189,12 +188,12 @@ Ver [[analytics-service-kafka-consumer]] para el detalle.
 ## Claims
 
 - El middleware `request_logging` asigna el `request_id` y escribe una línea por request; el formato es común a los 4 servicios ([[backend-logging]]) ([request_logging.py](backend/shared/_lib/src/backend_common/middleware/request_logging.py)).
-- Un token malformado responde 401, no 500 ([auth.py:43](backend/analytics-service/src/app/api/deps/auth.py#L43)).
+- Un token malformado responde 401, no 500 ([jwt_auth.py:66](backend/shared/_lib/src/backend_common/auth/jwt_auth.py#L66)).
 - `api/deps/` tiene tres archivos: `auth.py` (JWT), `db.py` (session), `prediction.py` (model + UoW + UC); `__init__.py` vacío.
 - En el path HTTP, `ModelClient` y `AVMModelAdapter` se instancian con `@lru_cache(maxsize=1)` en `api/deps/prediction.py` — singleton por proceso uvicorn ([deps/prediction.py](backend/analytics-service/src/app/api/deps/prediction.py)).
 - En el worker, `ModelClient` y `AVMModelAdapter` se instancian directamente en `ListingWorkerRunner.__init__` — singleton por proceso worker, independiente del anterior ([runner.py](backend/analytics-service/src/app/workers/listing_created/runner.py)).
 - `run_in_threadpool` se aplica tanto a la inferencia (`online_predict`, `batch_predict`) como al repo (`add`, `batch_add`) — ambas son operaciones bloqueantes ([online.py](backend/analytics-service/src/app/services/prediction/use_cases/online.py), [batch.py](backend/analytics-service/src/app/services/prediction/use_cases/batch.py)).
-- `UnauthorizedError` y `ForbiddenError` viven en `core/exceptions/auth.py`, no en el dep ([core/exceptions/auth.py](backend/analytics-service/src/app/core/exceptions/auth.py)).
+- `UnauthorizedError` y `ForbiddenError` viven en `core/exceptions/auth.py`, no en el dep ([core/exceptions/auth.py](backend/shared/_lib/src/backend_common/exceptions/auth.py)).
 - El `api_router` incluye `health.router` y `predict.router` ([api/main.py](backend/analytics-service/src/app/api/main.py)).
 - `core/config/settings.py` declara `DATABASE_ANALYTICS_URL`, `REDIS_URL`, `KC_JWKS_URL`, `KC_ISSUER`, `OIDC_AUDIENCE`; las env vars de MLflow se leen directamente en `ModelClient.__init__` ([mlflow/model.py:11](backend/analytics-service/src/app/integrations/ml/mlflow/model.py#L11)).
 - `ModelClient` carga el modelo al instanciarse (`__init__`), no on-demand ([mlflow/model.py:29](backend/analytics-service/src/app/integrations/ml/mlflow/model.py#L29)).

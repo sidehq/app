@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 
 from app.api.deps.auth import require_admin
 from app.main import app
-from app.schemas.principal import Principal
+from backend_common.auth.principal import Principal
 
 ADMIN_ID = uuid.UUID("11111111-1111-1111-1111-111111111111")
 ADMIN = Principal(sub=ADMIN_ID, roles=["admin"])

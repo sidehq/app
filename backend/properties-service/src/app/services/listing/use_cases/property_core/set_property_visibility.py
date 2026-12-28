@@ -1,7 +1,6 @@
 import uuid
 
 from app.core.exceptions.listing import InvalidStatusTransitionError, SetVisibilityError
-from app.schemas.principal import Principal
 from app.services.listing.helpers.property_guard import get_owned_property
 from app.services.listing.ports.unit_of_work import ListingUnitOfWork
 from app.services.shared.helpers.cache_keys import (
@@ -11,6 +10,7 @@ from app.services.shared.helpers.cache_keys import (
 )
 from app.services.shared.helpers.status_transitions import OWNER_VISIBILITY_TRANSITIONS
 from app.services.shared.ports.cache import CachePort
+from backend_common.auth.principal import Principal
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

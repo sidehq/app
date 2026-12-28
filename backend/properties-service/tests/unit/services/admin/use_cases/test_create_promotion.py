@@ -11,10 +11,10 @@ from app.core.exceptions.listing import (
     PropertyNotReadyForPromotionError,
 )
 from app.models.listing import ListingStatus
-from app.schemas.principal import Principal
 from app.services.admin.schemas.admin_schemas import CreatePromotionRequest
 from app.services.admin.use_cases.promotions.create import CreatePromotionUseCase
 from app.services.shared.helpers.cache_keys import feed_ads_by_city, feed_ads_global
+from backend_common.auth.principal import Principal
 
 MODULE = "app.services.admin.use_cases.promotions.create"
 

@@ -3,7 +3,6 @@ from datetime import datetime, timezone
 
 from app.core.exceptions.listing import DeletePropertyError
 from app.models.listing import ListingStatus
-from app.schemas.principal import Principal
 from app.services.listing.helpers.property_guard import get_owned_property
 from app.services.listing.ports.unit_of_work import ListingUnitOfWork
 from app.services.shared.helpers.cache_keys import (
@@ -14,6 +13,7 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+from backend_common.auth.principal import Principal
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

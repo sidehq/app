@@ -5,9 +5,9 @@ from fastapi.concurrency import run_in_threadpool
 
 from app.core.exceptions.listing import PropertyForbiddenError, PropertyNotFoundError
 from app.models.listing import Property
-from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
 from app.services.listing.ports.unit_of_work import ListingUnitOfWork
+from backend_common.auth.principal import Principal
 
 
 async def get_owned_property(

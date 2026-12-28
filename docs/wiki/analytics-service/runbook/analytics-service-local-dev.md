@@ -1,7 +1,7 @@
 ---
 title: Runbook — analytics-service local dev
 status: stable
-last-verified: 2026-12-14
+last-verified: 2026-12-28
 owners: [analytics-service]
 related:
   - "[[analytics-service]]"
@@ -187,6 +187,6 @@ docker compose down && docker volume rm side_keycloak-postgres-data
 - `PYTHONPATH=src` es obligatorio para correr el web server o el worker localmente — sin esto `import app` falla con `ModuleNotFoundError`.
 - `backend/analytics-service/.env.example` no incluye las env vars de MLflow ni las de auth Keycloak al 2026-05-20 ([.env.example](backend/analytics-service/.env.example)).
 - `api/deps/` tiene tres archivos: `auth.py` (JWT cookie → `get_current_principal`), `db.py` (session), `prediction.py` (model + UoW + UC); `__init__.py` vacío.
-- `UnauthorizedError` y `ForbiddenError` viven en `core/exceptions/auth.py`, no en `api/deps/auth.py` ([core/exceptions/auth.py](backend/analytics-service/src/app/core/exceptions/auth.py)).
+- `UnauthorizedError` y `ForbiddenError` viven en la lib compartida ([backend_common/exceptions/auth.py](backend/shared/_lib/src/backend_common/exceptions/auth.py)).
 - El endpoint `POST /v1/predict` está activo desde 2026-05-20 — wired en `api/routes/predict.py` e incluido en `api/main.py`.
 - El devcontainer base es Ubuntu 22.04 + Node 24 + uv 0.5.21 + pnpm ([.devcontainer/Dockerfile](.devcontainer/Dockerfile)).

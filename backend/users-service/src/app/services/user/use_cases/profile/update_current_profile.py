@@ -1,6 +1,5 @@
 import os
 
-from app.schemas.common import Principal
 from app.services.shared.ports.cache import CachePort
 from app.services.user.helpers.cache_keys import profile_cache_key
 from app.services.user.helpers.current_account_reader import CurrentAccountReader
@@ -9,6 +8,7 @@ from app.services.user.helpers.mapper import map_profile_db_to_schema
 from app.services.user.ports.unit_of_work import UserUnitOfWork
 from app.services.user.schemas.current import CurrentUserProfileOut
 from app.services.user.schemas.update import UpdateRequest
+from backend_common.auth.principal import Principal
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

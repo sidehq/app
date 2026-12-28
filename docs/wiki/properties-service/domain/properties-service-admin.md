@@ -1,7 +1,7 @@
 ---
 title: Dominio admin — properties-service
 status: draft
-last-verified: 2026-08-24
+last-verified: 2026-12-28
 owners: [properties-service]
 related:
   - "[[properties-service]]"
@@ -216,7 +216,7 @@ Devolvía una lista de un solo elemento con la card de la property, nunca las pr
 - `GET /admin/properties` devuelve `AdminPropertiesPage` con `items`, `total`, `page` y `page_size` ([admin.py](backend/properties-service/src/app/api/routes/admin.py), [admin_schemas.py](backend/properties-service/src/app/services/admin/schemas/admin_schemas.py)).
 - `AdminPropertyCardSchema` incluye `verification_status`, `owner_id`, `created_at` y `rejection_reason`, que `PropertyCardSchema` no expone ([admin_schemas.py](backend/properties-service/src/app/services/admin/schemas/admin_schemas.py)).
 - `get_all` y `count_all` comparten `_apply_filters`, y `get_all` aplica `noload` a `images`, `location` y `promotions` ([sql_property_repository.py](backend/properties-service/src/app/services/admin/adapters/sql_property_repository.py)).
-- Las rutas `/admin/*` están protegidas con `dependencies=[Depends(require_admin)]` a nivel router ([admin.py:43-47](backend/properties-service/src/app/api/routes/admin.py#L43-L47)).
+- Las rutas `/admin/*` están protegidas con `dependencies=[Depends(require_admin)]` a nivel router ([admin.py:42-46](backend/properties-service/src/app/api/routes/admin.py#L42-L46)).
 - `set_status` valida transiciones contra `LISTING_STATUS_TRANSITIONS` y lanza `InvalidStatusTransitionError` si no aplica ([set_status.py](backend/properties-service/src/app/services/admin/use_cases/moderation/set_status.py), [status_transitions.py](backend/properties-service/src/app/services/shared/helpers/status_transitions.py)).
 - `VERIFICATION_TRANSITIONS` mapea `unverified → [pending]`, `pending → [verified, rejected]`, `rejected → [pending]` y `verified → [pending, rejected]` ([status_transitions.py](backend/properties-service/src/app/services/shared/helpers/status_transitions.py)).
 - Ni `verify.py` ni `set_status.py` declaran tablas de transiciones propias: las importan del módulo compartido ([verify.py](backend/properties-service/src/app/services/admin/use_cases/moderation/verify.py), [set_status.py](backend/properties-service/src/app/services/admin/use_cases/moderation/set_status.py)).

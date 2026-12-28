@@ -12,7 +12,7 @@ logger = get_logger(__name__)
 
 ERROR_CODE_TO_HTTP_STATUS: dict[str, int] = {
     "MISSING_TOKEN": 401,
-    "INVALID_TOKEN": 401,
+    "UNAUTHORIZED": 401,
     "INVALID_CREDENTIALS": 401,
 
     "ACCOUNT_NOT_FOUND": 404,

@@ -45,7 +45,7 @@ src/app/
 ├── integrations/
 │   └── catalog/catalog_client.py   # CatalogClient (httpx)
 ├── models/property.py         # 5 tablas SQLModel + enums + AuditMixin
-├── schemas/                   # base (StrictBase), principal
+├── schemas/                   # base (StrictBase)
 ├── services/
 │   ├── listing/               # CRUD owner + imágenes
 │   ├── search/                # feed + mapa
@@ -106,7 +106,7 @@ Ports y adapters transversales:
 
 ## Auth
 
-JWT del usuario llega vía **cookie** `access_token` (no header Bearer). `get_current_principal` valida contra Keycloak con `PyJWKClient`, cachea el `Principal` en `request.state`, y extrae roles de `realm_access.roles`. `get_current_principal_optional` devuelve `None` si no hay token (usado en detalle público). `require_admin` exige `settings.ADMIN_ROLE` en los roles. `UnauthorizedError`/`ForbiddenError` viven en `api/deps/auth.py`. Ver `[[adr-auth-keycloak-jwt]]`.
+JWT del usuario llega vía **cookie** `access_token` (no header Bearer). `get_current_principal` (de `JwtAuth`, en `backend_common`) valida contra Keycloak con `PyJWKClient`, cachea el `Principal` en `request.state`, y extrae roles de `realm_access.roles`. `get_current_principal_optional` devuelve `None` si no hay token (usado en detalle público). `require_admin` exige `settings.ADMIN_ROLE` en los roles. `UnauthorizedError`/`ForbiddenError` viven en `api/deps/auth.py`. Ver `[[adr-auth-keycloak-jwt]]`.
 
 ## Patrón de concurrencia
 

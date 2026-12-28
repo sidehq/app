@@ -18,7 +18,7 @@ decision-status: accepted
 
 ## TL;DR
 
-Los clientes de infraestructura (Redis, MinIO, y a futuro otros como el dep de auth JWT/cookie) se centralizan en un paquete interno del monorepo (`backend/shared/_lib/`) instalado por path con uv. Los **ports se quedan en cada servicio** (el contrato pertenece al consumidor); lo compartido es solo el adapter/cliente y las excepciones base. Regla dura de scope: **solo infra, nunca lógica ni schemas de dominio**. Implementado para logging, errores base, Redis y storage (2026-12-28); falta auth — ver [[open-items]].
+Los clientes de infraestructura (Redis, MinIO, y a futuro otros como el dep de auth JWT/cookie) se centralizan en un paquete interno del monorepo (`backend/shared/_lib/`) instalado por path con uv. Los **ports se quedan en cada servicio** (el contrato pertenece al consumidor); lo compartido es solo el adapter/cliente y las excepciones base. Regla dura de scope: **solo infra, nunca lógica ni schemas de dominio**. Implementado el 2026-12-28: logging, errores base, Redis, storage y auth.
 
 ## Contexto
 
@@ -70,12 +70,13 @@ Reglas que sostienen la decisión:
 - **Docker:** el contexto pasó a `backend/`. La imagen instala las dependencias de terceros con `--no-build` (solo wheels, sin ejecutar scripts de instalación) y después construye e instala el wheel de la lib.
 - **`BaseError` y Redis (mismo día).** `RedisCache` recibe la URL por constructor y tiene los métodos del `CachePort` de cada servicio, así que los tres `RedisCacheAdapter`, que solo reenviaban llamadas, se borraron. Cada servicio conserva su port.
 - **Storage (mismo día).** `S3Storage` reúne upload, presign y lectura. Recibe las credenciales por constructor, porque cada servicio usa variables distintas; los dos `MinioStorageAdapter` se borraron. Un fallo de lectura ahora es `STORAGE_READ_FAILED`: antes salía como `STORAGE_PRESIGN_FAILED`.
-- **Falta:** auth. Ver [[open-items]].
+- **Auth (mismo día).** `JwtAuth` y un solo `Principal`, sin `scope`, que nadie leía. Un JWKS caído pasa a ser 503 en los 4: catalog, properties y analytics respondían 401. Ver [[adr-auth-keycloak-jwt]].
+- **Kafka queda fuera:** solo lo usa analytics.
 
 ## Claims
 
 - `RedisCache` cumple los tres `CachePort`, que difieren entre servicios a propósito ([catalog ports/cache.py](backend/catalog-service/src/app/services/shared/ports/cache.py), [properties ports/cache.py](backend/properties-service/src/app/services/shared/ports/cache.py), [users ports/cache.py](backend/users-service/src/app/services/shared/ports/cache.py)).
 - `S3Storage` cumple los dos `StoragePort`, que son distintos a propósito: presigned PUT URLs vs `upload_file` server-side ([properties ports/storage.py](backend/properties-service/src/app/services/shared/ports/storage.py), [users ports/storage.py](backend/users-service/src/app/services/shared/ports/storage.py)).
-- Los 4 servicios declaran `backend-common` como dependencia por path a `backend/shared/_lib` ([users pyproject.toml:29](backend/users-service/pyproject.toml#L29)).
+- Los 4 servicios declaran `backend-common` como dependencia por path a `backend/shared/_lib` ([users pyproject.toml:25](backend/users-service/pyproject.toml#L25)).
 - Los Dockerfiles copian `shared/_lib` e instalan su wheel aparte de las dependencias de terceros, que van con `--no-build` ([users Dockerfile:13](backend/users-service/Dockerfile#L13)).
 - analytics-service no tiene stack de cache Redis propio al 2026-06-12 — será consumidor directo de la lib cuando lo necesite.

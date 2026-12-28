@@ -10,15 +10,6 @@ class IdentityProviderMisconfiguredError(BaseError):
             cause=cause,
         )
 
-class IdentityProviderUnavailableError(BaseError):
-    def __init__(self, detail: str | None = None, *, cause: Exception | None = None):
-        super().__init__(
-            message="Identity provider unavailable",
-            code="IDENTITY_PROVIDER_UNAVAILABLE",
-            context={"detail": detail},
-            cause=cause,
-        )
-
 class KeycloakRegisterError(BaseError):
     def __init__(self, detail: str | None = None, *, email: str | None = None, cause: Exception | None = None):
         super().__init__(

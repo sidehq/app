@@ -1,7 +1,7 @@
 ---
 title: Runbook — properties-service local dev
 status: draft
-last-verified: 2026-10-16
+last-verified: 2026-12-28
 owners: [properties-service]
 related:
   - "[[properties-service]]"
@@ -176,7 +176,7 @@ Hasta el 2026-10-16 fallaban 2 tests dentro del devcontainer: `test_raises_stora
 - `properties-ms-db` se construye desde la imagen propia `infra/postgis` (`postgres:17` + `postgresql-17-postgis-3`); su `init.sql` crea la extension, que las migraciones de properties no crean ([infra/postgis/init.sql](infra/postgis/init.sql)).
 - El servicio lee la connection string desde `DATABASE_PROPERTIES_URL` (renombrado desde `DATABASE_URL` el 2026-05-31, commit `e5938ad`) ([core/config/settings.py:7](backend/properties-service/src/app/core/config/settings.py#L7)).
 - `CATALOG_URL` se lee directamente de env en el constructor de `CatalogClient`, no vía settings ([catalog_client.py:12-14](backend/properties-service/src/app/integrations/catalog/catalog_client.py#L12-L14)).
-- Auth lee el JWT desde la cookie `access_token` ([api/deps/auth.py:46](backend/properties-service/src/app/api/deps/auth.py#L46)).
+- Auth lee el JWT desde la cookie `access_token` ([jwt_auth.py:40](backend/shared/_lib/src/backend_common/auth/jwt_auth.py#L40)).
 - El `.env.example` declara `DATABASE_URL` (nombre viejo, ya no matchea el settings) y `REDIS_URL` ([backend/properties-service/.env.example](backend/properties-service/.env.example)).
 - Hay 14 archivos de test unit bajo `tests/unit/` al 2026-07-15 ([backend/properties-service/tests/](backend/properties-service/tests)).
 - El servicio se arranca con `uvicorn app.main:app` en el Dockerfile ([backend/properties-service/Dockerfile](backend/properties-service/Dockerfile)).
