@@ -17,7 +17,7 @@ sources: [../../sources/catalog-service/2026-05-21-foundational-qa.md, ../../sou
 
 ## TL;DR
 
-Hex pattern estándar del backend con **3 dominios activos** (vs el mono-dominio de [[analytics-service]]): `catalog_admin` (writes + reads admin), `geo_catalog` (reads frontend), `geo_resolution` (providers + reverse geocoding). Cache layer compartido (`CachePort` + `RedisCacheAdapter`) en `services/shared/`. Postgres con [[glossary#postgis]] para spatial. Auth via **cookie** `access_token` JWT validado contra JWKS de Keycloak (patrón distinto al de analytics, que usa header).
+Hex pattern estándar del backend con **3 dominios activos** (vs el mono-dominio de [[analytics-service]]): `catalog_admin` (writes + reads admin), `geo_catalog` (reads frontend), `geo_resolution` (providers + reverse geocoding). Cache layer compartido (`CachePort` + `RedisCache`) en `services/shared/`. Postgres con [[glossary#postgis]] para spatial. Auth via **cookie** `access_token` JWT validado contra JWKS de Keycloak (patrón distinto al de analytics, que usa header).
 
 ## Layout
 
@@ -42,11 +42,10 @@ src/app/
 │       └── admin/              # __init__ monta /admin + require_admin; un subrouter por entidad
 ├── core/
 │   ├── config/settings.py      # DB, Redis, Keycloak, cache TTLs, h3 res, Overpass timeout
-│   ├── exceptions/             # base, cache, catalog_admin, geo_catalog, geo_resolution, validation
+│   ├── exceptions/             # catalog_admin, geo_catalog, geo_resolution, validation
 │   └── files/                  # policies, validators (upload constraints)
 ├── db/
 ├── integrations/
-│   ├── cache/redis/cache.py    # CacheClient (lib infra)
 │   ├── georef/
 │   │   ├── mapbox/             # GeoreferentiationClient (forward geocode)
 │   │   └── pois/overpass.py    # PoiClient (bbox → POIs categorized)
@@ -58,7 +57,7 @@ src/app/
 │   ├── catalog_admin/          # writes, bulk uploads y reads admin
 │   ├── geo_catalog/            # reads frontend
 │   ├── geo_resolution/         # reverse + POI population
-│   └── shared/                 # CachePort + RedisCacheAdapter + helpers
+│   └── shared/                 # CachePort + helpers
 └── main.py                     # FastAPI factory (CORS: orígenes localhost:8080 explícitos + allow_credentials)
 ```
 
@@ -133,8 +132,8 @@ El adapter `geo_resolution/adapters/geocoding.py` traduce entre el GeoJSON crudo
 
 ✅ **Conciliado** (2026-06-11): el tag set ya no diverge del training del AVM — mismo `category_map.py`/`extract_category()` en ambos lados. Ver [[adr-geospatial-feature-engineering]].
 
-### Redis ([integrations/cache/redis/cache.py](backend/catalog-service/src/app/integrations/cache/redis/cache.py))
-`CacheClient` (lib infra). Expone `get`, `set`, `set_nx`, `get_json`, `set_json`, `delete`, `get_del`. El `RedisCacheAdapter` en `services/shared/adapters/` implementa el port `CachePort` consumido por los UCs.
+### Redis ([backend_common/cache/redis_cache.py](backend/shared/_lib/src/backend_common/cache/redis_cache.py))
+`RedisCache`, de la lib compartida ([[adr-shared-infra-lib]]), cumple el port `CachePort` que consumen los UCs. No hay adapter propio: los métodos y sus parámetros son los del port.
 
 ### MinIO (scaffolded)
 `integrations/storage/minio/` está scaffoldeado pero **sin código runtime** al 2026-05-21.
@@ -174,7 +173,7 @@ Errores: `UnauthorizedError` (HTTP 401) y `ForbiddenError` (HTTP 403), ambos ext
 Para no acoplar cada dominio a Redis directamente:
 
 - **Port**: [`CachePort`](backend/catalog-service/src/app/services/shared/ports/cache.py) — interfaz async (get, set, get_json, set_json, set_nx, delete, getdel).
-- **Adapter**: [`RedisCacheAdapter`](backend/catalog-service/src/app/services/shared/adapters/redis_cache_adapter.py) wrappea `CacheClient` de `integrations/cache/redis/`.
+- **Adapter**: [`RedisCache`](backend/shared/_lib/src/backend_common/cache/redis_cache.py) de `backend_common`.
 
 Cada dominio tiene su propio `helpers/cache_keys.py` con constructores de keys (evita colisiones entre dominios y centraliza el prefijo).
 
@@ -214,7 +213,7 @@ Familias en `core/exceptions/`:
 - Un token malformado responde 401, no 500 ([auth.py:59](backend/catalog-service/src/app/api/deps/auth.py#L59)).
 - Los orígenes CORS salen de `CORS_ORIGINS`, con los de local por defecto ([settings.py:40](backend/catalog-service/src/app/core/config/settings.py#L40)).
 - El layout sigue el hex pattern del backend con 3 dominios paralelos: `catalog_admin`, `geo_catalog`, `geo_resolution` ([services/](backend/catalog-service/src/app/services)).
-- `services/shared/` aloja el `CachePort` y `RedisCacheAdapter` reutilizados por los 3 dominios ([shared/adapters/redis_cache_adapter.py](backend/catalog-service/src/app/services/shared/adapters/redis_cache_adapter.py)).
+- `services/shared/` aloja el `CachePort`, que cumple `RedisCache`, reutilizado por los 3 dominios ([redis_cache.py](backend/shared/_lib/src/backend_common/cache/redis_cache.py)).
 - Auth lee el JWT desde la **cookie** `access_token`, no del header `Authorization` ([auth.py:46](backend/catalog-service/src/app/api/deps/auth.py#L46)).
 - `PyJWKClient(settings.KC_JWKS_URL)` se inicializa **al import** del módulo `auth.py`, no por request ([auth.py:38](backend/catalog-service/src/app/api/deps/auth.py#L38)).
 - `require_admin` chequea `settings.ADMIN_ROLE in principal.roles` con `roles` extraídos de `realm_access.roles` del JWT ([auth.py:90-106](backend/catalog-service/src/app/api/deps/auth.py#L90-L106)).

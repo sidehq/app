@@ -3,8 +3,8 @@ import uuid
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.core.exceptions.auth import EmailAlreadyRegisteredError
-from app.core.exceptions.base import BaseError
 from app.core.logging.utils import email_hash
+from backend_common.exceptions.base import BaseError
 
 
 class DbErrorTranslator:

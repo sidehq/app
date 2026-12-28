@@ -6,10 +6,10 @@ from pydantic import TypeAdapter
 from sqlalchemy.exc import IntegrityError
 
 from app.core.exceptions.auth import EmailAlreadyRegisteredError
-from app.core.exceptions.base import BaseError
 from app.models.account import Account, OnboardingStep
 from app.services.auth.schemas.registration import RegisterRequest
 from app.services.auth.use_cases.register_account import RegisterAccountUseCase
+from backend_common.exceptions.base import BaseError
 
 REGISTER_DATA = [
     {

@@ -1,6 +1,6 @@
 import pytest
 
-from app.core.exceptions.base import BaseError
+from backend_common.exceptions.base import BaseError
 
 
 def test_base_error_with_defaults():
