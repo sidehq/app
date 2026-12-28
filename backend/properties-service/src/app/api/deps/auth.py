@@ -15,8 +15,8 @@ from jwt.exceptions import (
 )
 
 from app.core.config.settings import settings
-from app.core.exceptions.base import BaseError
 from app.schemas.principal import Principal
+from backend_common.exceptions.base import BaseError
 from backend_common.logging.context import user_id_ctx
 
 

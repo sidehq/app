@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import ProgrammingError
 
-from app.core.exceptions.base import BaseError
+from backend_common.exceptions.base import BaseError
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

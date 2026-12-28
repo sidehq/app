@@ -1,28 +1,22 @@
 import json
-import os
 from typing import Any
 
 from redis import asyncio as aioredis
 
-from app.core.exceptions.cache import CacheMisconfiguredError
-from app.integrations.cache.redis.mappers.error_mapper import log_cache_error
-from backend_common.logging.logger import get_logger
-
-logger = get_logger(__name__)
+from backend_common.cache.error_logging import log_cache_error
+from backend_common.exceptions.cache import CacheMisconfiguredError
 
 
-class CacheClient:
-    def __init__(self):
-        self.redis_url = os.getenv("REDIS_URL")
-        if not self.redis_url:
+class RedisCache:
+    """Fail-open cache: a Redis failure is logged and reads as a miss, never raised."""
+
+    def __init__(self, *, url: str | None) -> None:
+        if not url:
             raise CacheMisconfiguredError(context={"missing": "REDIS_URL"})
 
-        self.client = aioredis.from_url(
-            url=self.redis_url,
-            decode_responses=True,
-        )
+        self.client = aioredis.from_url(url=url, decode_responses=True)
 
-    async def set(self, key: str, value: str, ttl: int | None = None) -> None:
+    async def set(self, *, key: str, value: str, ttl: int | None = None) -> None:
         try:
             if ttl is not None:
                 await self.client.setex(key, ttl, value)
@@ -31,13 +25,13 @@ class CacheClient:
         except Exception as exc:
             log_cache_error(exc=exc, operation="set", key=key, payload_type=type(value).__name__)
 
-    async def mset(self, data: dict[str, Any]) -> None:
+    async def mset(self, *, data: dict[str, Any]) -> None:
         try:
             await self.client.mset(data)
         except Exception as exc:
             log_cache_error(exc=exc, operation="mset", key=list(data.keys()))
 
-    async def mset_json(self, data: dict[str, Any], ttl: int | None = None) -> None:
+    async def mset_json(self, *, data: dict[str, Any], ttl: int | None = None) -> None:
         try:
             async with self.client.pipeline(transaction=False) as pipe:
                 for key, value in data.items():
@@ -50,7 +44,7 @@ class CacheClient:
         except Exception as exc:
             log_cache_error(exc=exc, operation="mset_json", key=list(data.keys()))
 
-    async def set_json(self, key: str, value: dict | list, ttl: int | None = None) -> None:
+    async def set_json(self, *, key: str, value: dict | list, ttl: int | None = None) -> None:
         try:
             payload = json.dumps(value)
             if ttl is not None:
@@ -60,21 +54,21 @@ class CacheClient:
         except Exception as exc:
             log_cache_error(exc=exc, operation="set_json", key=key, payload_type=type(value).__name__)
 
-    async def get(self, key: str) -> str | None:
+    async def get(self, *, key: str) -> str | None:
         try:
             return await self.client.get(key)
         except Exception as exc:
             log_cache_error(exc=exc, operation="get", key=key)
             return None
-    
-    async def mget(self, keys: list[str]) -> list[str | None]:
+
+    async def mget(self, *, keys: list[str]) -> list[str | None]:
         try:
             return await self.client.mget(keys)
         except Exception as exc:
             log_cache_error(exc=exc, operation="mget", key=keys)
             return [None] * len(keys)
 
-    async def mget_json(self, keys: list[str]) -> list[Any | None]:
+    async def mget_json(self, *, keys: list[str]) -> list[Any | None]:
         try:
             values = await self.client.mget(keys)
             return [json.loads(v) if v is not None else None for v in values]
@@ -82,7 +76,7 @@ class CacheClient:
             log_cache_error(exc=exc, operation="mget_json", key=keys)
             return [None] * len(keys)
 
-    async def get_json(self, key: str) -> dict | list | None:
+    async def get_json(self, *, key: str) -> dict | list | None:
         try:
             value = await self.client.get(key)
             if value is None:
@@ -92,14 +86,14 @@ class CacheClient:
             log_cache_error(exc=exc, operation="get_json", key=key)
             return None
 
-    async def get_del(self, key: str) -> str | None:
+    async def getdel(self, *, key: str) -> str | None:
         try:
             return await self.client.getdel(key)
         except Exception as exc:
             log_cache_error(exc=exc, operation="getdel", key=key)
             return None
 
-    async def get_del_json(self, key: str) -> dict | list | None:
+    async def getdel_json(self, *, key: str) -> dict | list | None:
         try:
             value = await self.client.getdel(key)
             if value is None:
@@ -109,21 +103,21 @@ class CacheClient:
             log_cache_error(exc=exc, operation="getdel_json", key=key)
             return None
 
-    async def set_nx(self, key: str, value: str, ttl: int | None = None) -> bool:
+    async def set_nx(self, *, key: str, value: str, ttl: int | None = None) -> bool:
         try:
-            return await self.client.set(key, value, nx=True, ex=ttl)
+            return bool(await self.client.set(key, value, nx=True, ex=ttl))
         except Exception as exc:
             log_cache_error(exc=exc, operation="set_nx", key=key, payload_type=type(value).__name__)
             return False
 
-    async def delete(self, key: str | list[str]) -> None:
+    async def delete(self, *, key: str | list[str]) -> None:
         try:
             keys = key if isinstance(key, list) else [key]
             await self.client.delete(*keys)
         except Exception as exc:
             log_cache_error(exc=exc, operation="delete", key=key)
 
-    async def delete_pattern(self, pattern: str) -> None:
+    async def delete_pattern(self, *, pattern: str) -> None:
         try:
             keys = [key async for key in self.client.scan_iter(match=pattern)]
             if keys:

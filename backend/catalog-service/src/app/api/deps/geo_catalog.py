@@ -4,7 +4,7 @@ from fastapi import Depends
 from sqlmodel import Session
 
 from app.api.deps.db import get_session
-from app.integrations.cache.redis.cache import CacheClient
+from app.core.config.settings import settings
 from app.services.geo_catalog.adapters.sql_unit_of_work import SqlGeoCatalogUnitOfWork
 from app.services.geo_catalog.ports.unit_of_work import GeoCatalogUnitOfWork
 from app.services.geo_catalog.use_cases.get_countries import GetCountriesUseCase
@@ -16,8 +16,8 @@ from app.services.geo_catalog.use_cases.get_neighborhood_by_id import (
 from app.services.geo_catalog.use_cases.get_neighborhoods_by_locality import (
     GetNeighborhoodsByLocalityUseCase,
 )
-from app.services.shared.adapters.redis_cache_adapter import RedisCacheAdapter
 from app.services.shared.ports.cache import CachePort
+from backend_common.cache.redis_cache import RedisCache
 
 # -------------------------------------------------------------------------
 # Providers (stateless → safe to cache)
@@ -25,7 +25,7 @@ from app.services.shared.ports.cache import CachePort
 
 @lru_cache(maxsize=1)
 def get_cache_port() -> CachePort:
-    return RedisCacheAdapter(CacheClient())
+    return RedisCache(url=settings.REDIS_URL)
 
 
 # -------------------------------------------------------------------------

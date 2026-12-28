@@ -1,7 +1,7 @@
 ---
 title: Integración ORS — OpenRouteService (catalog-service)
 status: stable
-last-verified: 2026-12-01
+last-verified: 2026-12-28
 owners: [catalog-service]
 related:
   - "[[adr-isochrone-ors-h3]]"
@@ -200,7 +200,7 @@ ORS_TIMEOUT_SECONDS: float = 5.0
 
 **Bug de DI encontrado y corregido**: el provider `resolve_isochrone_uc` (`api/deps/geo_resolution.py`) nunca inyectaba `cache` al construir el UC — faltaba el argumento requerido (`CachePort`). Esto dejaba la ruta rota: las requests a `/reachable-pois` quedaban "stalled" sin respuesta en el browser en vez de un error limpio. Fix: agregar `cache: CachePort = Depends(get_cache_port)` al provider.
 
-**Hallazgo relacionado**: el `try/except Exception: pass` alrededor de llamadas a cache (patrón documentado en [[adr-cache-optional-layer]]) es redundante en catalog-service — `CacheClient.get_json`/`set_json` ya atrapan la excepción de Redis internamente y devuelven `None`/`False`. Se quitó ese wrapper de `ResolveNeighborhoodUseCase` y `ResolvePoiUseCase`. Ver [[open-items]] para el pendiente de validar lo mismo en properties-service/users-service.
+**Hallazgo relacionado**: el `try/except Exception: pass` alrededor de llamadas a cache (patrón documentado en [[adr-cache-optional-layer]]) es redundante en catalog-service — `RedisCache.get_json`/`set_json` ya atrapan la excepción de Redis internamente y devuelven `None`/`False`. Se quitó ese wrapper de `ResolveNeighborhoodUseCase` y `ResolvePoiUseCase`. Ver [[open-items]] para el pendiente de validar lo mismo en properties-service/users-service.
 
 Pendiente: invalidación cruzada cuando se actualiza/borra una propiedad en properties-service — nadie invalida `geo:reachable:property:{property_id}` en catalog-service. Anotado como extensión de [[adr-shared-infra-lib]] en [[open-items]].
 
@@ -218,7 +218,7 @@ Pendiente: invalidación cruzada cuando se actualiza/borra una propiedad en prop
 - ORS devuelve coordenadas en orden `[lon, lat]`; la conversión a `h3.LatLngPoly` invierte con `[(lat, lng) for lng, lat in exterior]`.
 - Cache-aside de `reachable-pois` implementado al 2026-06-20: key por `property_id` o por celda H3 r9 del punto, check antes de llamar a ORS, cache todo-o-nada por request ([use_cases/resolve_isochrone.py](backend/catalog-service/src/app/services/geo_resolution/use_cases/resolve_isochrone.py)).
 - El provider `resolve_isochrone_uc` no inyectaba `cache` hasta el 2026-06-20 — bug de DI que dejaba la ruta sin respuesta ("stalled") en vez de fallar con error limpio ([api/deps/geo_resolution.py](backend/catalog-service/src/app/api/deps/geo_resolution.py)).
-- El `try/except Exception: pass` alrededor de llamadas a cache es redundante en catalog-service — `CacheClient` ya atrapa la excepción de Redis internamente ([integrations/cache/redis/cache.py](backend/catalog-service/src/app/integrations/cache/redis/cache.py)).
+- El `try/except Exception: pass` alrededor de llamadas a cache es redundante en catalog-service — `RedisCache` ya atrapa la excepción de Redis internamente ([redis_cache.py](backend/shared/_lib/src/backend_common/cache/redis_cache.py)).
 - `IsochroneEntry.isochrone` y `ReachablePoisResult.isochrone` son `GeoJsonPolygon | None` — el exterior se accede como `entry.isochrone.coordinates[0]`, nunca `entry.isochrone[0]` ([schemas/isochrone.py](backend/catalog-service/src/app/services/geo_resolution/schemas/isochrone.py)).
 - `ORS_URL` y `ORS_TIMEOUT_SECONDS` viven en `settings.py` — `routing.py` no llama `os.getenv` directamente ([core/config/settings.py](backend/catalog-service/src/app/core/config/settings.py)).
 - `PoiProviderGateway` declara `get_isochrones` como sync pero el adapter lo implementa async — mismatch pendiente de corrección ([ports/routing/gateway.py](backend/catalog-service/src/app/services/geo_resolution/ports/routing/gateway.py)).

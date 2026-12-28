@@ -36,15 +36,14 @@ src/app/
 │   └── routes/{auth,onboarding,health}.py, routes/user/{account,profile}.py
 ├── core/
 │   ├── config/settings.py          # FRONT_BASE_URL, TTLs, ADMIN_ROLE
-│   ├── exceptions/                 # base, auth, account, user, identity_provider, email, storage, cache, validation
+│   ├── exceptions/                 # auth, account, user, identity_provider, email, storage, validation
 │   ├── files/{policies,validators}.py  # validación de uploads
 │   ├── scheduler.py                # APScheduler lifespan → worker
 │   ├── security.py
 │   └── logging/             # solo utils.py (email_hash)
 ├── integrations/
 │   ├── identity_provider/keycloak/{admin_client,auth_client}.py
-│   ├── storage/minio/storage.py
-│   └── cache/redis/cache.py
+│   └── storage/minio/storage.py
 ├── models/{account,interests,onboarding,kc_tasks}.py
 ├── schemas/{base,common}.py        # Principal
 ├── templates/email/                # plantillas Jinja2 de reset y reactivación (.html + .txt)
@@ -82,7 +81,7 @@ Cuenta (get/deactivate/reactivate), perfil (get/update/foto), onboarding (4 paso
 ## Dominio `shared`
 
 - Ports: `AccountReader`, `CachePort`, `EmailSenderPort`, `StoragePort`.
-- Adapters: `RedisCacheAdapter`, `SmtpEmailSenderAdapter` (usa `aiosmtplib` directo, sin cliente en `integrations/`), `MinioStorageAdapter`, `SqlAccountReader`.
+- Adapters: `RedisCache` (`backend_common`), `SmtpEmailSenderAdapter` (usa `aiosmtplib` directo, sin cliente en `integrations/`), `MinioStorageAdapter`, `SqlAccountReader`.
 - Policies: `AccountEmailAvailabilityPolicy` (email único al registrar), `ActiveAccountPolicy`.
 - Helpers: `security.hash_token`, `url_builder` (redirect/public URLs).
 
@@ -91,7 +90,7 @@ Cuenta (get/deactivate/reactivate), perfil (get/update/foto), onboarding (4 paso
 | Integración | Cliente(s) | Uso |
 |---|---|---|
 | **Keycloak** | `KeycloakAdminClient`, `KeycloakAuthClient` | Gestión de usuarios + autenticación. Ver [[users-service-keycloak]]. |
-| **Redis** | `CacheClient` | Cache de cuenta/perfil + tokens de un solo uso. |
+| **Redis** | `RedisCache` | Cache de cuenta/perfil + tokens de un solo uso. |
 | **MinIO / S3** | `StorageClient` (boto3) | Fotos de perfil (upload directo a través del backend). |
 | **SMTP** | `aiosmtplib` (desde `SmtpEmailSenderAdapter`) | Emails transaccionales. Ver [[users-service-email]]. |
 

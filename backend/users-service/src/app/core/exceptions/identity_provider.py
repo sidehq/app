@@ -1,4 +1,4 @@
-from app.core.exceptions.base import BaseError
+from backend_common.exceptions.base import BaseError
 
 
 class IdentityProviderMisconfiguredError(BaseError):
