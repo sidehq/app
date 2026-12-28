@@ -14,9 +14,9 @@ from app.models.listing import (
     PropertyType,
     VerificationStatus,
 )
-from app.schemas.principal import Principal
 from app.services.listing.use_cases.property_core.get_property import GetPropertyUseCase
 from app.services.shared.schemas.property_detail import PropertyDetailSchema
+from backend_common.auth.principal import Principal
 
 PROP_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 OWNER_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")

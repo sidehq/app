@@ -19,3 +19,14 @@ class ForbiddenError(BaseError):
             code="FORBIDDEN",
             http_status=403,
         )
+
+
+class IdentityProviderUnavailableError(BaseError):
+    def __init__(self, detail: str | None = None, *, cause: Exception | None = None) -> None:
+        super().__init__(
+            message="Identity provider unavailable",
+            code="IDENTITY_PROVIDER_UNAVAILABLE",
+            context={"detail": detail},
+            cause=cause,
+            http_status=503,
+        )

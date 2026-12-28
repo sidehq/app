@@ -10,9 +10,9 @@ from app.core.exceptions.listing import (
     BulkJobNotFoundError,
     RetryOfRetryNotAllowedError,
 )
-from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
 from app.services.admin.schemas.admin_schemas import BulkJobCreate
+from backend_common.auth.principal import Principal
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

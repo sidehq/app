@@ -21,7 +21,6 @@ from app.api.deps.admin import (
     get_verify_property_uc,
 )
 from app.api.deps.auth import require_admin
-from app.schemas.principal import Principal
 from app.services.admin.schemas.admin_schemas import (
     AdminBulkJobsPage,
     AdminPromotionsPage,
@@ -60,6 +59,7 @@ from app.services.admin.use_cases.promotions.list_all import ListAllPromotionsUs
 from app.services.admin.use_cases.request_bulk_upload_url import (
     RequestBulkUploadUrlUseCase,
 )
+from backend_common.auth.principal import Principal
 
 logger = logging.getLogger(__name__)
 

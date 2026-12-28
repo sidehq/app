@@ -6,7 +6,6 @@ import pytest
 
 from app.core.exceptions.listing import CreatePropertyError, InconsistentLocationError
 from app.models.listing import Currency, ListingType, PropertyCondition, PropertyType
-from app.schemas.principal import Principal
 from app.services.listing.schemas.listing_schemas import (
     CreatePropertyRequest,
     LocationField,
@@ -14,6 +13,7 @@ from app.services.listing.schemas.listing_schemas import (
 from app.services.listing.use_cases.property_core.create_property import (
     CreatePropertyUseCase,
 )
+from backend_common.auth.principal import Principal
 
 OWNER_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 NEIGHBORHOOD_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")

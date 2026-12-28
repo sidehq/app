@@ -9,7 +9,6 @@ from app.api.deps.onboarding_use_cases import (
     get_complete_onboarding_interest_neighborhood_uc,
     get_complete_onboarding_interest_property_uc,
 )
-from app.schemas.common import Principal
 from app.services.user.schemas.onboarding import (
     OnboardingCityRequest,
     OnboardingIntent,
@@ -28,6 +27,7 @@ from app.services.user.use_cases.onboarding.complete_interest_neighborhood impor
 from app.services.user.use_cases.onboarding.complete_interest_property_type import (
     CompletePropertyTypeInterestUseCase,
 )
+from backend_common.auth.principal import Principal
 
 router = APIRouter(prefix="/onboarding", tags=["onboarding"])
 

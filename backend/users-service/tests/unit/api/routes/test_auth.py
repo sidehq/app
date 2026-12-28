@@ -17,12 +17,12 @@ from app.api.routes.auth import (
     request_reset_password,
 )
 from app.models.account import Account
-from app.schemas.common import Principal
 from app.services.auth.schemas.login import AccountLogin
 from app.services.auth.schemas.passwords import ChangePassword, ResetPassword
 from app.services.auth.schemas.registration import RegisterRequest
 from app.services.auth.schemas.reset import RequestResetPasswordIn
 from app.services.auth.schemas.tokens import AuthTokens, RefreshToken
+from backend_common.auth.principal import Principal
 
 # ----------------------------
 # Constants
@@ -70,7 +70,6 @@ def principal() -> Principal:
         sub=ACCOUNT_ID,
         email="pepito@micasaenminutos.com",
         email_verified=False,
-        scope=["users-ms"],
     )
 
 

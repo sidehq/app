@@ -12,12 +12,12 @@ from app.models.listing import (
     PropertyLocation,
     VerificationStatus,
 )
-from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
 from app.services.listing.ports.unit_of_work import ListingUnitOfWork
 from app.services.listing.schemas.listing_schemas import CreatePropertyRequest
 from app.services.shared.helpers.geometry import compute_h3
 from app.services.shared.ports.catalog_gateway import CatalogGateway
+from backend_common.auth.principal import Principal
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

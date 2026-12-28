@@ -1,6 +1,5 @@
 import logging
 
-from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
 from app.services.shared.ports.catalog_gateway import CatalogGateway
 from app.services.shared.schemas.users_schemas import ResolvedAccount
@@ -8,6 +7,7 @@ from app.workers.helpers.enrichment.chunk_enricher import ResolveEmails, enrich_
 from app.workers.helpers.mapping.orm_objects import build_orm_objects
 from app.workers.helpers.persistence.property_writer import persist_chunk
 from app.workers.schemas.bulk_schemas import BulkRowError
+from backend_common.auth.principal import Principal
 
 logger = logging.getLogger(__name__)
 

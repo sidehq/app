@@ -16,7 +16,6 @@ from app.api.deps.listing import (
     get_set_visibility_uc,
     get_update_property_uc,
 )
-from app.schemas.principal import Principal
 from app.services.listing.schemas.listing_schemas import (
     ConfirmImagesRequest,
     CreatePropertyRequest,
@@ -58,6 +57,7 @@ from app.services.shared.schemas.property_card import (
     PublicUserPropertiesResponse,
 )
 from app.services.shared.schemas.property_detail import PropertyDetailSchema
+from backend_common.auth.principal import Principal
 
 router = APIRouter(prefix="/properties", tags=["properties"])
 

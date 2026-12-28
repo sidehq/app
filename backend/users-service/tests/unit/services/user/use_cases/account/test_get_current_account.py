@@ -3,11 +3,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.schemas.common import Principal
 from app.services.user.schemas.current import CurrentUserOut
 from app.services.user.use_cases.account.get_current_account import (
     GetCurrentAccountUseCase,
 )
+from backend_common.auth.principal import Principal
 
 
 @pytest.fixture
@@ -16,7 +16,6 @@ def principal():
         sub=uuid.uuid4(),
         email="pepito@micasaenminutos.com",
         email_verified=True,
-        scope=["users-ms"],
     )
 
 

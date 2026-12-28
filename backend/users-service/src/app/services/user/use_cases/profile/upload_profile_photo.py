@@ -1,6 +1,5 @@
 from typing import IO
 
-from app.schemas.common import Principal
 from app.services.shared.helpers.url_builder import build_public_url
 from app.services.shared.ports.cache import CachePort
 from app.services.shared.ports.storage import StoragePort
@@ -10,6 +9,7 @@ from app.services.user.helpers.current_profile_reader import CurrentProfileReade
 from app.services.user.helpers.storage_keys import profile_photo_storage_key
 from app.services.user.ports.unit_of_work import UserUnitOfWork
 from app.services.user.schemas.photo import PhotoUploadOut
+from backend_common.auth.principal import Principal
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

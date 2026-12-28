@@ -10,10 +10,10 @@ from app.core.exceptions.listing import (
 )
 from app.models.image import ImageStatus
 from app.models.listing import VerificationStatus
-from app.schemas.principal import Principal
 from app.services.listing.use_cases.images.delete_property_images import (
     DeletePropertyImagesUseCase,
 )
+from backend_common.auth.principal import Principal
 
 PROP_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")
 OWNER_ID = uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb")

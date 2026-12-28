@@ -3,12 +3,12 @@ from functools import partial
 from fastapi.concurrency import run_in_threadpool
 
 from app.core.config.settings import settings
-from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
 from app.services.listing.ports.unit_of_work import ListingUnitOfWork
 from app.services.shared.helpers.cache_keys import client_properties
 from app.services.shared.ports.cache import CachePort
 from app.services.shared.schemas.property_card import PropertyCardSchema
+from backend_common.auth.principal import Principal
 
 
 class GetMyPropertiesUseCase:

@@ -18,12 +18,12 @@ from app.api.routes.user.profile import (
     upload_user_profile_photo,
 )
 from app.models.account import AccountIntent
-from app.schemas.common import Principal
 from app.services.auth.schemas.tokens import RefreshToken
 from app.services.user.schemas.current import CurrentUserOut, CurrentUserProfileOut
 from app.services.user.schemas.photo import PhotoUploadOut
 from app.services.user.schemas.reactivation import RequestReactivationIn
 from app.services.user.schemas.update import UpdateRequest
+from backend_common.auth.principal import Principal
 
 ACCOUNT_ID = uuid.UUID("c42b2c19-efda-4f42-a7e5-1e69190f51e0")
 
@@ -81,7 +81,6 @@ def principal() -> Principal:
         sub=ACCOUNT_ID,
         email="pepito@micasaenminutos.com",
         email_verified=False,
-        scope=["users-ms"],
     )
 
 @pytest.mark.asyncio

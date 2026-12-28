@@ -9,7 +9,6 @@ from app.core.exceptions.listing import (
     SetVisibilityError,
 )
 from app.models.listing import VerificationStatus
-from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
 from app.services.admin.schemas.admin_schemas import VerifyPropertyRequest
 from app.services.shared.helpers.cache_keys import (
@@ -19,6 +18,7 @@ from app.services.shared.helpers.cache_keys import (
 )
 from app.services.shared.helpers.status_transitions import VERIFICATION_TRANSITIONS
 from app.services.shared.ports.cache import CachePort
+from backend_common.auth.principal import Principal
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

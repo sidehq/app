@@ -1,7 +1,7 @@
 ---
 title: "ADR-0010 — La verificación es reversible y el takedown es un cambio de status, no un estado nuevo"
 status: stable
-last-verified: 2026-08-02
+last-verified: 2026-12-28
 owners: [properties-service]
 related:
   - "[[properties-service-admin]]"
@@ -54,8 +54,8 @@ El detalle que lo hace funcionar sin código extra: la máquina del dueño (`Set
 
 ## Claims
 
-- `VerifyPropertyUseCase._ALLOWED_TRANSITIONS` mapea `verified → [pending, rejected]` ([verify.py:13-18](backend/properties-service/src/app/services/admin/use_cases/moderation/verify.py#L13-L18)).
-- `unverified` no es destino de ninguna transición declarada en `VerifyPropertyUseCase._ALLOWED_TRANSITIONS` ([verify.py:13-18](backend/properties-service/src/app/services/admin/use_cases/moderation/verify.py#L13-L18)).
+- `VerifyPropertyUseCase._ALLOWED_TRANSITIONS` mapea `verified → [pending, rejected]` ([verify.py:12-17](backend/properties-service/src/app/services/admin/use_cases/moderation/verify.py#L12-L17)).
+- `unverified` no es destino de ninguna transición declarada en `VerifyPropertyUseCase._ALLOWED_TRANSITIONS` ([verify.py:12-17](backend/properties-service/src/app/services/admin/use_cases/moderation/verify.py#L12-L17)).
 - No existe ningún `VerificationStatus` ni `ListingStatus` llamado `removed` o `revoked` ([listing.py:34-56](backend/properties-service/src/app/models/listing.py#L34-L56)).
 - `SetPropertyVisibilityUseCase._ALLOWED_TRANSITIONS` solo declara `draft → active` y `active → draft`, así que el dueño no puede salir de `inactive` ([set_property_visibility.py:15-18](backend/properties-service/src/app/services/listing/use_cases/property_core/set_property_visibility.py#L15-L18)).
 - `degrade_verification` solo escribe cuando `verification_status == verified`, y en ese caso lo pasa a `pending` ([verification_guard.py](backend/properties-service/src/app/services/listing/helpers/verification_guard.py)).

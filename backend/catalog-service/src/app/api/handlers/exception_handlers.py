@@ -35,6 +35,7 @@ ERROR_CODE_TO_HTTP_STATUS: dict[str, int] = {
     # auth
     "UNAUTHORIZED": 401,
     "FORBIDDEN": 403,
+    "IDENTITY_PROVIDER_UNAVAILABLE": 503,
     # validation
     "FILE_TOO_LARGE": 413,
     "UNSUPPORTED_FILE_TYPE": 415,

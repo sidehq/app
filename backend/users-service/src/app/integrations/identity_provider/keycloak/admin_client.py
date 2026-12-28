@@ -7,12 +7,12 @@ from keycloak.exceptions import KeycloakGetError
 
 from app.core.exceptions.identity_provider import (
     IdentityProviderMisconfiguredError,
-    IdentityProviderUnavailableError,
     KeycloakDeleteAccountError,
     KeycloakRegisterError,
     KeycloakSetPasswordError,
 )
 from app.integrations._utils import get_keycloak_status
+from backend_common.exceptions.auth import IdentityProviderUnavailableError
 
 
 class KeycloakAdminClient:

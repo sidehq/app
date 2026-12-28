@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.core.exceptions.auth import SamePasswordNotAllowedError
-from app.schemas.common import Principal
 from app.services.auth.schemas.passwords import ChangePassword
 from app.services.auth.use_cases.change_password import ChangeAccountPasswordUseCase
+from backend_common.auth.principal import Principal
 
 
 @pytest.fixture
@@ -15,7 +15,6 @@ def principal():
         sub=uuid.uuid4(),
         email="pepito@micasaenminutos.com",
         email_verified=True,
-        scope=["users-ms"],
     )
 
 
