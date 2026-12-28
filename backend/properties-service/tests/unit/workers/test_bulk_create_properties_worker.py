@@ -4,9 +4,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.core.exceptions.listing import BulkJobNotFoundError
-from app.core.exceptions.storage import StorageMisconfiguredError
 from app.schemas.principal import Principal
 from app.workers.bulk_create_properties_worker import BulkCreatePropertiesWorker
+from backend_common.exceptions.storage import StorageMisconfiguredError
 
 PRINCIPAL = Principal(sub=uuid.UUID("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"))
 JOB_ID = uuid.UUID("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")

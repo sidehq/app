@@ -11,7 +11,6 @@ from app.core.exceptions.listing import (
     BatchNotConsistentError,
     BatchNotFoundError,
 )
-from app.core.exceptions.storage import StorageMisconfiguredError
 from app.models.image import BatchStatus, PropertyImage
 from app.schemas.principal import Principal
 from app.services.listing.helpers.db_error_translator import translate_db_error
@@ -25,6 +24,7 @@ from app.services.shared.helpers.cache_keys import (
     public_user_properties_pattern,
 )
 from app.services.shared.ports.cache import CachePort
+from backend_common.exceptions.storage import StorageMisconfiguredError
 from backend_common.logging.logger import get_logger
 
 logger = get_logger(__name__)

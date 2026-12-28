@@ -8,7 +8,6 @@ from pydantic import ValidationError
 
 from app.core.config.settings import settings
 from app.core.exceptions.listing import BulkJobNotFoundError
-from app.core.exceptions.storage import StorageMisconfiguredError
 from app.schemas.principal import Principal
 from app.services.admin.ports.unit_of_work import AdminUnitOfWork
 from app.services.shared.ports.catalog_gateway import CatalogGateway
@@ -24,6 +23,7 @@ from app.workers.schemas.bulk_schemas import (
     BulkPropertyCsvRow,
     BulkRowError,
 )
+from backend_common.exceptions.storage import StorageMisconfiguredError
 
 logger = logging.getLogger(__name__)
 

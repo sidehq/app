@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 
 from fastapi import Depends
@@ -6,7 +7,6 @@ from sqlmodel import Session
 from app.api.deps.db import get_session
 from app.core.config.settings import settings
 from app.integrations.catalog.catalog_client import CatalogClient
-from app.integrations.storage.minio.storage import StorageClient
 from app.integrations.users.users_client import UsersClient
 from app.services.listing.adapters.sql_unit_of_work import SqlListingUnitOfWork
 from app.services.listing.ports.unit_of_work import ListingUnitOfWork
@@ -39,13 +39,13 @@ from app.services.listing.use_cases.property_core.update_property import (
     UpdatePropertyUseCase,
 )
 from app.services.shared.adapters.catalog_adapter import CatalogAdapter
-from app.services.shared.adapters.minio_storage_adapter import MinioStorageAdapter
 from app.services.shared.adapters.users_adapter import UsersAdapter
 from app.services.shared.ports.cache import CachePort
 from app.services.shared.ports.catalog_gateway import CatalogGateway
 from app.services.shared.ports.storage import StoragePort
 from app.services.shared.ports.users_gateway import UsersGateway
 from backend_common.cache.redis_cache import RedisCache
+from backend_common.storage.s3_storage import S3Storage
 
 # -------------------------------------------------------------------------
 # Stateless providers (safe to cache at module level)
@@ -68,7 +68,13 @@ def get_users_gateway() -> UsersGateway:
 
 @lru_cache(maxsize=1)
 def get_storage_port() -> StoragePort:
-    return MinioStorageAdapter(StorageClient())
+    return S3Storage(
+        endpoint_url=os.getenv("MINIO_URL"),
+        access_key=os.getenv("ACCESS_KEY_PROPERTIES"),
+        secret_key=os.getenv("SECRET_KEY_PROPERTIES"),
+        public_url=settings.STORAGE_PUBLIC_BASE_URL,
+        chunk_size_bytes=settings.STORAGE_CHUNK_SIZE_BYTES,
+    )
 
 
 # -------------------------------------------------------------------------

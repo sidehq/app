@@ -9,10 +9,11 @@ dependencies = [
 
 [project.optional-dependencies]
 redis = ["redis[hiredis]>=7.1.0"]
+s3 = ["boto3>=1.42.24"]
 
 [dependency-groups]
 dev = [
-    "backend-common[redis]",
+    "backend-common[redis,s3]",
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
     "httpx>=0.28.0",

@@ -1,15 +1,18 @@
 import os
 from functools import lru_cache
 
-from app.core.exceptions.storage import StorageMisconfiguredError
-from app.integrations.storage.minio.storage import StorageClient
-from app.services.shared.adapters.minio_storage_adapter import MinioStorageAdapter
 from app.services.shared.ports.storage import StoragePort
+from backend_common.exceptions.storage import StorageMisconfiguredError
+from backend_common.storage.s3_storage import S3Storage
 
 
 @lru_cache(maxsize=1)
 def get_storage_port() -> StoragePort:
-    return MinioStorageAdapter(StorageClient())
+    return S3Storage(
+        endpoint_url=os.getenv("MINIO_URL"),
+        access_key=os.getenv("ACCESS_KEY"),
+        secret_key=os.getenv("SECRET_KEY"),
+    )
 
 
 @lru_cache(maxsize=1)

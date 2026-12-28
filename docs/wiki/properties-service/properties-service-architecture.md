@@ -40,11 +40,10 @@ src/app/
 │       └── admin.py           # dominio admin (require_admin global)
 ├── core/
 │   ├── config/settings.py     # DATABASE_URL, KC_*, REDIS_URL, TTLs, FEED_*, storage
-│   └── exceptions/            # listing, storage
+│   └── exceptions/            # listing, validation
 ├── db/                        # session, engine
 ├── integrations/
-│   ├── catalog/catalog_client.py   # CatalogClient (httpx)
-│   └── storage/minio/storage.py    # StorageClient (boto3)
+│   └── catalog/catalog_client.py   # CatalogClient (httpx)
 ├── models/property.py         # 5 tablas SQLModel + enums + AuditMixin
 ├── schemas/                   # base (StrictBase), principal
 ├── services/
@@ -94,7 +93,7 @@ Moderación (`set_status` con state machine, `verify`), `set_estimated_price` (d
 Ports y adapters transversales:
 - `CatalogGateway` → `CatalogAdapter(CatalogClient)` — geo en write time.
 - `CachePort` → `RedisCache` (`backend_common`) — get/set/mget/mset JSON + delete.
-- `StoragePort` → `MinioStorageAdapter(StorageClient)` — URLs presignadas.
+- `StoragePort` → `S3Storage` (`backend_common`) — URLs presignadas.
 - Schemas `PropertyCardSchema` (feed/listado) y `PropertyDetailSchema` (detalle), que extraen lat/lon del POINT vía `model_validator` y calculan `is_promoted`.
 
 ## Capa de integración
@@ -103,7 +102,7 @@ Ports y adapters transversales:
 |---|---|---|
 | **catalog-service** | `CatalogClient` (httpx, timeout 2s) | Validar barrio↔ciudad al crear; resolver lat/lon→IDs en bulk. Ver [[properties-service-catalog]]. |
 | **Redis** | `RedisCache` | Cache-aside de detalle, mis-propiedades, ads, celdas de mapa; TTLs en settings. |
-| **MinIO / S3** | `StorageClient` (boto3) | Generar URLs presignadas PUT para subida directa del cliente. |
+| **MinIO / S3** | `S3Storage` (boto3) | Generar URLs presignadas PUT para subida directa del cliente. |
 
 ## Auth
 
