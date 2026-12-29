@@ -1,7 +1,7 @@
 ---
 title: ADR-0011 — Cluster sin estado para la demo pública; datos en Neon y R2, Redis efímero adentro
 status: draft
-last-verified: 2026-12-14
+last-verified: 2026-12-28
 owners: [_shared]
 related:
   - "[[project-roadmap-2026]]"
@@ -18,6 +18,7 @@ sources:
   - ../../../sources/_shared/2026-11-11-terraform-gke-neon-cloudflare-modules.md
   - ../../../sources/_shared/2026-12-01-kafka-and-ors-plain-deployments.md
   - ../../../sources/_shared/2026-12-13-cluster-monitoring-and-node-pools.md
+  - ../../../sources/_shared/2026-12-28-neon-terraform-and-seed-job.md
 decision-date: 2026-10-05
 decision-status: accepted
 ---
@@ -77,6 +78,8 @@ INTERNET → CLOUDFLARE (DNS · CDN · WAF · DDoS · rate limit)
 - **ORS:** un initContainer baja de R2 el `.pbf` (no el grafo), y el grafo se reconstruye en cada arranque (~40 s con Bogotá).
 
 **Update 2026-12-13.** Excepción: **Prometheus guarda en un PVC de 10Gi** (`standard-rwo`, 7 días o 8 GB de retención). Sin él, cada vez que GCP recicla un nodo spot se pierde el historial de métricas. Al mudar el cluster se pierden solo las métricas: no son datos de la app ([[gitops-repo]]).
+
+**Update 2026-12-28.** La región es **Virginia**: GKE en `us-east4` y Neon en `aws-us-east-1`. Medido desde la máquina del autor, conectar a AWS toma ~95 ms a Virginia y ~135 ms a São Paulo, y el egress de GCP es más barato ahí.
 
 ## Alternativas consideradas
 

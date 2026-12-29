@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-14
+last-verified: 2026-12-28
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -29,6 +29,7 @@ sources:
   - ../../sources/_shared/2026-12-13-cluster-monitoring-and-node-pools.md
   - ../../sources/_shared/2026-12-13-backend-dockerfiles-nonroot.md
   - ../../sources/_shared/2026-12-14-cors-and-cookie-from-env.md
+  - ../../sources/_shared/2026-12-28-neon-terraform-and-seed-job.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -85,7 +86,15 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
   - probes sobre `/v1/health`: startup con 150 s de margen, readiness, y liveness con `timeoutSeconds: 3`;
   - non-root con UID 10001, `readOnlyRootFilesystem` con `/tmp` en un `emptyDir` y `HOME=/tmp`, `drop: [ALL]` y sin token de SA. Desde el 2026-12-13 (`app` #51) los Dockerfiles declaran `USER 10001:10001` y arrancan con `/app/.venv/bin/uvicorn`: `uv run` intentaba sincronizar `.venv` sobre el filesystem de solo lectura y el pod no levantaba;
   - labels `app.kubernetes.io/{name, part-of: side-ms, managed-by: argo}`.
-- **Migración:** un Job con hook `Sync` en la wave 0 (el Deployment va en la 1), con la misma imagen y el mismo digest que el Deployment. No es `PreSync` porque, en el primer sync, `PreSync` corre antes de que exista el Secret de ESO. Corre `/app/.venv/bin/alembic -c /app/src/app/alembic.ini upgrade head`, igual en los 4 servicios. Una imagen aparte no sirve: el `env.py` de alembic importa los modelos de la app.
+- **Migración:** un Job con hook `Sync` en la wave 0 (el Deployment va en la 1), con la misma imagen y el mismo digest que el Deployment. No es `PreSync` porque, en el primer sync, `PreSync` corre antes de que exista el Secret de ESO. Corre `/app/.venv/bin/alembic -c /app/src/app/alembic.ini upgrade head`, igual en los 4 servicios. Una imagen aparte no sirve: el `env.py` de alembic importa los modelos de la app. Desde el 2026-12-28 (`infra` #12) lleva `workingDir: /app/src/app`, porque el `env.py` de catalog y analytics importa `models` y sin eso fallaba. Con ese cambio y la extensión PostGIS de properties (`app` #62), los 4 llegan a head en bases vacías.
+- **Seed (2026-12-28, `infra` #13, en draft):** un Component en `templates/seed/` que usan users, catalog y properties.
+  - Un Job `seed` en la wave 1, después de la migración. Comparte wave con el Deployment para que un fallo de R2 no frene un deploy.
+  - Un initContainer con `curl` baja los dumps de un bucket privado de R2 a `/tmp`, y `postgres:17` los carga con `psql`.
+  - Cada overlay declara `SEEDS` (pares `archivo:tabla`) y la clave de `service-secrets` con la URL de su base.
+  - Si la tabla ya tiene filas, salta el dump. Cada dump va en una transacción, después de verificar el `.gz`.
+  - Las claves de R2 salen de `shared-r2-seeds` en Secret Manager, con un token Object Read only limitado a ese bucket.
+  - Se probó con un S3 local y bases desechables; falta contra R2, Neon y un cluster.
+  - Si se recrea Neon sin cambios en git, hay que dar Sync a mano en Argo para que corran la migración y el seed.
 
 ### Platform
 
@@ -264,14 +273,14 @@ GKE Standard **zonal**, reusando el módulo de Terraform del proyecto `pde`: VPC
 
 ### Terraform
 
-Desde el 2026-11-11 está escrito y validado con `terraform validate` en el contenedor `hashicorp/terraform:1.17.2`, porque el devcontainer no tiene `terraform` ni `gcloud`. Todavía no se aplicó.
+Desde el 2026-11-11 está escrito y validado con `terraform validate` en el contenedor `hashicorp/terraform:1.17.2`, porque el devcontainer no tenía `terraform`. Desde el 2026-12-28 (`app` #62) lo instala, fijado en 1.17.2; `gcloud` sigue faltando. Lo único aplicado es una prueba del 2026-12-28: se creó el project catalog de Neon y se destruyó.
 
 - **Una raíz en `terraform/`**, con un solo `init` y un solo state. Los providers se configuran solo ahí:
   - `google` por ADC, sin key JSON;
   - `neon` por `NEON_API_KEY`;
   - `cloudflare` por `CLOUDFLARE_API_TOKEN`.
   Los módulos solo declaran `required_providers`. Los valores van en `terraform.tfvars`, ignorado por git; el `.example` es público.
-- **State:** el bucket de R2 que lo guarda se crea a mano, fuera de Terraform, con un token limitado a ese bucket. Desde el primer `apply`, el state va siempre a R2, en todas las corridas: automáticas, manuales o desde una máquina local. Como nunca se aplicó, no hay state local que migrar.
+- **State:** el bucket de R2 que lo guarda se crea a mano, fuera de Terraform, con un token limitado a ese bucket. Desde el primer `apply` definitivo, el state va siempre a R2, en todas las corridas: automáticas, manuales o desde una máquina local. La prueba de Neon del 2026-12-28 usó un state local, que quedó vacío tras el `destroy`; el backend de R2 todavía no está configurado.
 - **GitHub Actions** (planeado, todavía sin workflows):
   - `plan` en el PR;
   - `apply` automático al mergear, filtrado por `paths: terraform/**` para que los bumps de digest no lo disparen, más un disparo manual;
@@ -286,7 +295,9 @@ Desde el 2026-11-11 está escrito y validado con `terraform validate` en el cont
 - **`neon`:** un `neon_project` por servicio, porque las cuotas del plan Free son por project.
   - Las bases se llaman como en dev y la branch es `main`.
   - `history_retention_seconds = 21600`, porque el plan Free solo guarda 6 horas.
-  - Las URIs con credenciales salen como output sensitive y quedan en el state.
+  - Las URIs con credenciales salen como output sensitive y quedan en el state. Cambian al recrear un project, y todavía hay que copiarlas a mano a Secret Manager.
+  - Se aplica sin GCP ni Cloudflare con `-target=module.neon`, o un solo project con `-target='module.neon.neon_project.this["catalog"]'`.
+  - Cambiar `region_id` o la key de `databases` destruye el project con sus datos y crea otro.
 - **`cloudflare/r2`:** los 4 buckets de dev.
   - Públicos: `img.` con TTL largo, porque las keys tienen UUID, y `avatars.` con TTL corto, porque la foto se sobrescribe en la misma key.
   - CORS de `PUT` desde `app.` donde el navegador sube con URL presignada.
