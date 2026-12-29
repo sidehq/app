@@ -1,7 +1,7 @@
 ---
 title: Dev workflow — reglas de trabajo del monorepo
 status: stable
-last-verified: 2026-12-28
+last-verified: 2026-12-29
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -30,6 +30,7 @@ sources:
   - ../../sources/_shared/2026-12-14-backend-prod-fixes-and-ci-env.md
   - ../../sources/_shared/2026-12-28-pr-rebase-cherry-pick-and-claim-drift.md
   - ../../sources/_shared/2026-12-28-shared-lib-rollout-and-admin-search.md
+  - ../../sources/_shared/2026-12-29-neon-seeded-state-in-r2-and-db-secrets.md
 ---
 
 ## TL;DR
@@ -201,6 +202,7 @@ El hook `post-edit-lint.sh` y `scripts/audit.sh` todavía usan `uvx ruff` sin ve
 
 **Checks en rojo sin un fallo del código (2026-12-28).**
 - **Corrida duplicada:** GitHub puede lanzar dos corridas del mismo commit. La concurrencia cancela una, y sus `back-ci-ok` y `front-ci-ok` quedan en rojo aunque la otra pase. Se relanza la cancelada con `gh run rerun <id>`.
+- **`build_push` se saltaba sin aviso:** desde que existe `shared_lib`, un merge que no tocaba la librería compartida no publicaba imágenes, porque GitHub propaga el salto de un job a los que dependen de él. Le pasó a #62. Se corrige con `!cancelled()` y `needs.back-ci-ok.result == 'success'` en el `if` (2026-12-29, `app` #63). Un job nuevo que dependa de otro que se puede saltar necesita lo mismo.
 - **503 al instalar ruff:** `ruff-action` descarga su lista de versiones de GitHub en cada job. En el push de #59 falló en catalog y no se publicó ninguna imagen, porque `build_push` depende de `back-ci-ok`. Se arregla con `gh run rerun <id> --failed`.
 - **"Blocked" con los checks en verde:** falta la aprobación que pide el ruleset.
 
@@ -239,7 +241,7 @@ Los tests viven en `frontend/tests/unit/` con su propio `vitest.config.mts` (ali
 - `.github/workflows/backend-ci.yml` corre en `pull_request` (`opened`, `synchronize`, `reopened`), en `push` a `main` y en `workflow_dispatch`, sin filtro `paths`, con `concurrency` por número de PR (o por `run_id` fuera de un PR) y `cancel-in-progress: true` ([backend-ci.yml](.github/workflows/backend-ci.yml)).
 - En `backend-ci.yml`, el job `changes` usa `dorny/paths-filter` con un filtro por servicio más uno `shared` (`backend/ruff.toml` y los tres workflows) que expande la salida `services` a los 4 servicios; en `workflow_dispatch` no corre el filtro y la salida son los 4 ([backend-ci.yml](.github/workflows/backend-ci.yml)).
 - En `backend-ci.yml`, `lint_and_test` es una matriz sobre `services` que llama a `./.github/workflows/_backend-lint-unit-tests.yml` con `path: backend/<servicio>`, y `back-ci-ok` corre con `if: always()` y falla si algún job previo terminó en `failure` o `cancelled` ([backend-ci.yml](.github/workflows/backend-ci.yml)).
-- En `backend-ci.yml`, `build_push` depende de `changes` y `back-ci-ok`, corre solo si `github.ref == 'refs/heads/main'`, tiene `packages: write` y llama a `./.github/workflows/_backend-build-push-image.yml` por servicio ([backend-ci.yml](.github/workflows/backend-ci.yml)).
+- En `backend-ci.yml`, `build_push` depende de `changes` y `back-ci-ok`, corre solo si `github.ref == 'refs/heads/main'` y `back-ci-ok` terminó en `success`, aunque `shared_lib` se haya saltado, tiene `packages: write` y llama a `./.github/workflows/_backend-build-push-image.yml` por servicio ([backend-ci.yml](.github/workflows/backend-ci.yml)).
 - `.github/workflows/_backend-build-push-image.yml` es un reusable con input `service` que construye `backend/<service>` para `linux/amd64` y lo publica como `ghcr.io/sidehq/<service>` con el SHA del commit como tag, autenticado con `GITHUB_TOKEN` ([_backend-build-push-image.yml](.github/workflows/_backend-build-push-image.yml)).
 - En `backend-ci.yml`, `bump_infra` depende de `build_push`, corre con `!cancelled()` salvo que `build_push` haya quedado *skipped*, y llama a `.github/scripts/bump-infra.sh` con un token de `actions/create-github-app-token` limitado a `sidehq/infra` ([backend-ci.yml](.github/workflows/backend-ci.yml)).
 - `.github/scripts/bump-infra.sh` salta un servicio si `infra` ya fija un `App-Commit` más nuevo y reintenta el push hasta 5 veces desde el `main` nuevo ([bump-infra.sh](.github/scripts/bump-infra.sh)).
