@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-28
+last-verified: 2026-12-29
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -30,6 +30,7 @@ sources:
   - ../../sources/_shared/2026-12-13-backend-dockerfiles-nonroot.md
   - ../../sources/_shared/2026-12-14-cors-and-cookie-from-env.md
   - ../../sources/_shared/2026-12-28-neon-terraform-and-seed-job.md
+  - ../../sources/_shared/2026-12-29-neon-seeded-state-in-r2-and-db-secrets.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -87,13 +88,13 @@ Escrita el 2026-11-30 y validada en contenedores desechables. `kustomize build` 
   - non-root con UID 10001, `readOnlyRootFilesystem` con `/tmp` en un `emptyDir` y `HOME=/tmp`, `drop: [ALL]` y sin token de SA. Desde el 2026-12-13 (`app` #51) los Dockerfiles declaran `USER 10001:10001` y arrancan con `/app/.venv/bin/uvicorn`: `uv run` intentaba sincronizar `.venv` sobre el filesystem de solo lectura y el pod no levantaba;
   - labels `app.kubernetes.io/{name, part-of: side-ms, managed-by: argo}`.
 - **Migración:** un Job con hook `Sync` en la wave 0 (el Deployment va en la 1), con la misma imagen y el mismo digest que el Deployment. No es `PreSync` porque, en el primer sync, `PreSync` corre antes de que exista el Secret de ESO. Corre `/app/.venv/bin/alembic -c /app/src/app/alembic.ini upgrade head`, igual en los 4 servicios. Una imagen aparte no sirve: el `env.py` de alembic importa los modelos de la app. Desde el 2026-12-28 (`infra` #12) lleva `workingDir: /app/src/app`, porque el `env.py` de catalog y analytics importa `models` y sin eso fallaba. Con ese cambio y la extensión PostGIS de properties (`app` #62), los 4 llegan a head en bases vacías.
-- **Seed (2026-12-28, `infra` #13, en draft):** un Component en `templates/seed/` que usan users, catalog y properties.
+- **Seed (2026-12-28, `infra` #13):** un Component en `templates/seed/` que usan users, catalog y properties.
   - Un Job `seed` en la wave 1, después de la migración. Comparte wave con el Deployment para que un fallo de R2 no frene un deploy.
   - Un initContainer con `curl` baja los dumps de un bucket privado de R2 a `/tmp`, y `postgres:17` los carga con `psql`.
   - Cada overlay declara `SEEDS` (pares `archivo:tabla`) y la clave de `service-secrets` con la URL de su base.
   - Si la tabla ya tiene filas, salta el dump. Cada dump va en una transacción, después de verificar el `.gz`.
   - Las claves de R2 salen de `shared-r2-seeds` en Secret Manager, con un token Object Read only limitado a ese bucket.
-  - Se probó con un S3 local y bases desechables; falta contra R2, Neon y un cluster.
+  - El 2026-12-29 se corrió a mano contra R2 y Neon reales, con los mismos scripts e imágenes. Falta dentro de un cluster.
   - Si se recrea Neon sin cambios en git, hay que dar Sync a mano en Argo para que corran la migración y el seed.
 
 ### Platform
@@ -273,14 +274,14 @@ GKE Standard **zonal**, reusando el módulo de Terraform del proyecto `pde`: VPC
 
 ### Terraform
 
-Desde el 2026-11-11 está escrito y validado con `terraform validate` en el contenedor `hashicorp/terraform:1.17.2`, porque el devcontainer no tenía `terraform`. Desde el 2026-12-28 (`app` #62) lo instala, fijado en 1.17.2; `gcloud` sigue faltando. Lo único aplicado es una prueba del 2026-12-28: se creó el project catalog de Neon y se destruyó.
+Desde el 2026-11-11 está escrito y validado con `terraform validate` en el contenedor `hashicorp/terraform:1.17.2`, porque el devcontainer no tenía `terraform`. Desde el 2026-12-28 (`app` #62) lo instala, fijado en 1.17.2; `gcloud` sigue faltando. Desde el 2026-12-29 están aplicados los 5 projects de Neon; GCP y Cloudflare, todavía no.
 
 - **Una raíz en `terraform/`**, con un solo `init` y un solo state. Los providers se configuran solo ahí:
   - `google` por ADC, sin key JSON;
   - `neon` por `NEON_API_KEY`;
   - `cloudflare` por `CLOUDFLARE_API_TOKEN`.
   Los módulos solo declaran `required_providers`. Los valores van en `terraform.tfvars`, ignorado por git; el `.example` es público.
-- **State:** el bucket de R2 que lo guarda se crea a mano, fuera de Terraform, con un token limitado a ese bucket. Desde el primer `apply` definitivo, el state va siempre a R2, en todas las corridas: automáticas, manuales o desde una máquina local. La prueba de Neon del 2026-12-28 usó un state local, que quedó vacío tras el `destroy`; el backend de R2 todavía no está configurado.
+- **State:** el bucket de R2 que lo guarda se crea a mano, fuera de Terraform, con un token limitado a ese bucket. Desde el primer `apply` definitivo, el state va siempre a R2, en todas las corridas: automáticas, manuales o desde una máquina local. Desde el 2026-12-29 (`infra` #14) el backend está en `providers.tf` con las keys vacías: en local se completan con `terraform init -backend-config=r2.s3.tfbackend` (ignorado por git) y en CI con flags. Un `profile` en ese archivo gana sobre las `AWS_*` del entorno, que el devcontainer ya trae para analytics; `AWS_PROFILE` no.
 - **GitHub Actions** (planeado, todavía sin workflows):
   - `plan` en el PR;
   - `apply` automático al mergear, filtrado por `paths: terraform/**` para que los bumps de digest no lo disparen, más un disparo manual;
@@ -295,10 +296,12 @@ Desde el 2026-11-11 está escrito y validado con `terraform validate` en el cont
 - **`neon`:** un `neon_project` por servicio, porque las cuotas del plan Free son por project.
   - Las bases se llaman como en dev y la branch es `main`.
   - `history_retention_seconds = 21600`, porque el plan Free solo guarda 6 horas.
-  - Las URIs con credenciales salen como output sensitive y quedan en el state. Cambian al recrear un project, y todavía hay que copiarlas a mano a Secret Manager.
+  - Las URIs con credenciales salen como output sensitive y quedan en el state. Cambian al recrear un project.
+  - Desde el 2026-12-29 (`infra` #14) la raíz escribe un secreto `<servicio>-db` por base en Secret Manager, con las variables que lee cada servicio. Convierte `postgres://`, que SQLAlchemy rechaza, en `postgresql://`; Keycloak recibe JDBC, usuario y contraseña. No hay que crearlos a mano: el `apply` falla si existen.
+  - Esos secretos dependen del módulo `gke`, así que `-target=module.neon` crea las bases sin escribirlos.
   - Se aplica sin GCP ni Cloudflare con `-target=module.neon`, o un solo project con `-target='module.neon.neon_project.this["catalog"]'`.
   - Cambiar `region_id` o la key de `databases` destruye el project con sus datos y crea otro.
-- **`cloudflare/r2`:** los 4 buckets de dev.
+- **`cloudflare/r2`:** `profile-photos`, `property-images` y `properties`. El del modelo del AVM salió de Terraform el 2026-12-29 (`infra` #14): se crea a mano, como el de seeds (`neon-seeds`) y el del tfstate.
   - Públicos: `img.` con TTL largo, porque las keys tienen UUID, y `avatars.` con TTL corto, porque la foto se sobrescribe en la misma key.
   - CORS de `PUT` desde `app.` donde el navegador sube con URL presignada.
   - Un solo `cloudflare_ruleset` de caché, porque la zona admite uno por fase.
@@ -306,7 +309,7 @@ Desde el 2026-11-11 está escrito y validado con `terraform validate` en el cont
 - **`cloudflare/tunnel` (2026-12-08):** el tunnel `side-edge` gestionado desde Cloudflare.
   - Ingress: `api.<dominio>` → `http://envoy-edge.envoy-gateway-system:80`, y `http_status:404` para todo lo demás.
   - El CNAME `api.` va con proxy hacia `<tunnel-id>.cfargotunnel.com`.
-  - La raíz escribe el token en el secreto `cloudflare-tunnel-token` de Secret Manager, de donde lo lee ESO. Es el único secreto que crea Terraform, y el token queda en el state.
+  - La raíz escribe el token en el secreto `cloudflare-tunnel-token` de Secret Manager, de donde lo lee ESO. El token queda en el state. Los otros secretos que crea Terraform son los `<servicio>-db`.
 - **`cloudflare/tls` (2026-12-08):** el TLS de la zona: `ssl = strict`, `always_use_https`, TLS 1.2 como mínimo y HSTS (6 meses, `include_subdomains`, `nosniff`, sin `preload`).
   - El certificado del borde es el Universal SSL de Cloudflare. En el cluster no hay certificados: el tunnel va cifrado, y de `cloudflared` al pod el tráfico va en HTTP plano dentro de la red de pods.
   - `strict` no afecta al tunnel; solo aplica a Pages y R2.
