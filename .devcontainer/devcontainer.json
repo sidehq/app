@@ -4,7 +4,12 @@
     "../docker-compose.yml"
   ],
   "features": {
-		"ghcr.io/rails/devcontainer/features/postgres-client:1": {}
+		"ghcr.io/rails/devcontainer/features/postgres-client:1": {},
+		"ghcr.io/devcontainers/features/terraform:1": {
+			"version": "1.17.2",
+			"tflint": "none",
+			"terragrunt": "none"
+		}
 	},
   "service": "develop",
   "workspaceFolder": "/workspace",
@@ -20,7 +25,8 @@
         "ms-toolsai.jupyter",
         "dbcode.dbcode",
         "bradlc.vscode-tailwindcss",
-        "ms-vscode.makefile-tools"
+        "ms-vscode.makefile-tools",
+        "hashicorp.terraform"
       ]
     }
   },
