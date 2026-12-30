@@ -2,7 +2,7 @@ Qué bueno tenerte de vuelta
 
 Hola {{ name }},
 
-Recibimos una solicitud para reactivar la cuenta de Mi Casa en Minutos asociada a {{ email }}.
+Recibimos una solicitud para reactivar la cuenta de Domi asociada a {{ email }}.
 
 Si fuiste tú, abre este enlace y tu cuenta quedará activa de nuevo, con tus datos tal como los dejaste:
 
@@ -17,4 +17,4 @@ Por tu seguridad, este enlace:
 Si necesitas ayuda adicional, no dudes en responder este correo.
 ¡Estamos para acompañarte en cada paso hacia tu nuevo hogar!
 
-Mi Casa en Minutos
+Domi

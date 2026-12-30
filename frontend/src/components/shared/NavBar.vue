@@ -3,7 +3,7 @@
     <PageContainer class="flex items-center justify-between py-1">
       <!-- Logo -->
       <router-link to="/" class="flex items-center">
-        <img src="@/assets/logo.svg" alt="Logo" class="h-8 sm:h-10" />
+        <img src="@/assets/logo.svg" alt="Domi" class="h-8 sm:h-10" />
       </router-link>
 
       <!-- Componente condicional según autenticación -->

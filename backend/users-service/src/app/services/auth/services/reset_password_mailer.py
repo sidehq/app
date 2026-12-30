@@ -3,7 +3,7 @@ from jinja2 import Environment, PackageLoader, StrictUndefined, select_autoescap
 from app.core.config.settings import settings
 from app.services.shared.ports.email_sender import EmailSenderPort
 
-RESET_PASSWORD_SUBJECT = "Restablece tu contraseña de Mi Casa en Minutos"
+RESET_PASSWORD_SUBJECT = "Restablece tu contraseña de Domi"
 
 
 class ResetPasswordMailer:

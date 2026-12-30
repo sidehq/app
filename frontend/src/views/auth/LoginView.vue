@@ -13,7 +13,7 @@
         <div class="flex-1 flex items-center justify-center w-full">
           <img
             src="@/assets/logo.svg"
-            alt="Logo"
+            alt="Domi"
             class="w-3/4 max-w-sm lg:max-w-md h-auto"
           />
         </div>

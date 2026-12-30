@@ -3,7 +3,7 @@ from jinja2 import Environment, PackageLoader, StrictUndefined, select_autoescap
 from app.core.config.settings import settings
 from app.services.shared.ports.email_sender import EmailSenderPort
 
-REACTIVATION_SUBJECT = "Reactiva tu cuenta de Mi Casa en Minutos"
+REACTIVATION_SUBJECT = "Reactiva tu cuenta de Domi"
 
 
 class ReactivationMailer:

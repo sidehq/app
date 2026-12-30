@@ -16,7 +16,7 @@ def create_app() -> FastAPI:
     setup_logging(service="users-service")
 
     app = FastAPI(
-        title="Mi casa en minutos",
+        title="Domi",
         lifespan=lifespan
     )
 

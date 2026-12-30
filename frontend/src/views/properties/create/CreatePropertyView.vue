@@ -84,7 +84,7 @@
               </div>
 
               <a
-                href="mailto:soporte@side.com"
+                href="mailto:soporte@domi.fyi"
                 class="text-sm text-brand-primary font-medium underline underline-offset-2"
               >
                 ¿El problema continúa? Contactar soporte
