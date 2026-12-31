@@ -1,7 +1,7 @@
 ---
 title: Arquitectura interna del frontend
 status: draft
-last-verified: 2026-12-14
+last-verified: 2026-12-30
 owners: [frontend]
 related:
   - "[[frontend-components-catalog]]"
@@ -54,6 +54,7 @@ sources:
   - ../../sources/frontend/2026-10-16-shared-inputs-and-color-tokens.md
   - ../../sources/frontend/2026-10-18-reset-and-reactivation-front-gaps.md
   - ../../sources/_shared/2026-12-08-front-build-time-vars-and-api-urls.md
+  - ../../sources/_shared/2026-12-30-domi-rebrand-and-avm-session.md
 ---
 
 ## TL;DR
@@ -64,12 +65,12 @@ SPA Vue 3 + TypeScript organizada en `views/` (páginas-ruta), `components/` (pr
 
 ```
 frontend/
-├── public/                       # index.html, favicon
+├── public/                       # index.html, favicon.svg y favicon.ico (respaldo)
 ├── src/
 │   ├── App.vue                   # root: NavBar + router-view + onboarding modal
 │   ├── main.ts                   # createApp + use(pinia, router, VueCookies, Vueform)
 │   ├── shims-vue.d.ts            # types para imports .vue
-│   ├── assets/                   # logo.svg, reset-password.svg, secure-account.svg, landing_cover.png
+│   ├── assets/                   # logo.svg, isochrone-{circle, streets}.svg, reset-password.svg, secure-account.svg, landing_cover.png
 │   ├── config/
 │   │   └── index.ts              # API.USERS_BASE_URL, CATALOG_BASE_URL, AVM_BASE_URL (port 8003), LOCALE, STORAGE_KEYS
 │   ├── theme/
@@ -100,7 +101,7 @@ frontend/
 │   │   ├── pois/useReachablePois.ts
 │   │   ├── properties/            # useCreatePropertyForm, useImageUpload, useMyProperties, usePropertyDetail, usePropertyMapper, usePropertyVisibility
 │   │   ├── shared/                # usePagination, useMultiselect, useInfiniteScroll (centinela + IntersectionObserver)
-│   │   └── users/                 # useProfileSettings, useAccountSettings, useProfileListings, useForgotPassword, useResetPassword
+│   │   └── users/                 # useProfileSettings, useAccountSettings, useProfileListings, useForgotPassword, usePostAuthRedirect, useResetPassword
 │   ├── api/                       # todo el HTTP — ver [[adr-api-layer-by-domain]]
 │   │   ├── clients/{users, catalog, properties, avm, interceptors}.ts   # instancias axios + interceptor de refresh
 │   │   ├── {users, catalog, properties, avm}.ts                         # una función tipada por endpoint, devuelve `data`
@@ -350,12 +351,17 @@ El reset de password son dos vistas sobre `AuthLayout` (2026-10-24). El panel os
 - La ruta no lleva `isLogged`: con ese flag el guard manda a home a un usuario logueado y el token del link se pierde.
 - Los campos "nueva + confirmar" son `NewPasswordFields` (`v-model:password`, `v-model:confirmation`) y la regla vive en `utils/password.ts`; `SettingsSecurity` usa las mismas piezas.
 
+## Marca
+
+- **Logo (`src/assets/logo.svg`):** líneas y letras blancas, solo para fondo oscuro. Sobre fondo claro o en un correo hace falta otra versión.
+- **Favicon:** los navegadores modernos usan `public/favicon.svg`; `favicon.ico` es el respaldo (16, 32 y 48 px) y hay que regenerarlo a mano si cambia el SVG.
+
 ## Router con guard global
 
 `router.beforeEach`:
 1. Si la ruta es `isLogged: true` (guest-only) y `isAuthenticated` → redirige a `/`.
 2. Si `requiresAuth: true` y `!_authChecked` → `await authStore.checkAuth()`.
-3. Si `requiresAuth && !isAuthenticated` → redirige a `/login`.
+3. Si `requiresAuth && !isAuthenticated` → redirige a `/login?redirect=<ruta>`. Tras el login o el registro, `usePostAuthRedirect` vuelve a esa ruta si es interna y existe; si no, va al home. El enlace de login a registro conserva el `redirect`.
 4. Si `requiresAdmin: true` → si `!authStore.accountId` (todavía no corrió `fillUserData`), `await authStore.fillUserData()` primero; si `!authStore.isAdmin` → redirige a `/`.
 
 El paso 4 existe por una race real: `authStore.isAdmin` normalmente solo se llena vía el `watch` de `App.vue` **después** de que el guard ya resolvió la navegación — sin este paso, un admin real entrando por link directo a una ruta `requiresAdmin` sería rebotado a Home. Ver [[frontend-admin-panel]].
@@ -371,7 +377,7 @@ History mode (`createWebHistory`), URLs sin `#` — ver [[adr-history-mode-cloud
 | Archivo | baseURL (dev) | `withCredentials` | Auth interceptor |
 |---|---|---|---|
 | `clients/catalog.ts` | `/api/catalog` | Sí (desde 2026-10-04) | Sí — los endpoints `/admin` leen la cookie |
-| `clients/avm.ts` | `/api/avm` | No | No — `/v1/predict` sin auth hoy |
+| `clients/avm.ts` | `/api/avm` | Sí (desde 2026-12-30) | Sí — `/v1/predict` exige la cookie |
 | `clients/users.ts` | `/api/users` | Sí | Sí |
 | `clients/properties.ts` | `/api/properties` | Sí | Sí |
 
@@ -617,7 +623,8 @@ En `PublicProfileView`: `next(() => fetchUserListings(userId, total.value))` —
 
 ## Claims
 
-- `src/assets/` contiene solo `logo.svg`, `reset-password.svg`, `secure-account.svg` y `landing_cover.png` ([src/assets/](frontend/src/assets)).
+- `src/assets/` contiene solo `logo.svg`, `isochrone-circle.svg`, `isochrone-streets.svg`, `reset-password.svg`, `secure-account.svg` y `landing_cover.png` ([src/assets/](frontend/src/assets)).
+- `usePostAuthRedirect` acepta solo rutas que empiezan por una única `/` y que el router reconoce; con cualquier otra va a `home` ([usePostAuthRedirect.ts](frontend/src/composables/users/usePostAuthRedirect.ts)).
 - `AUTH_ENTRYPOINTS` contiene `login`, `register`, `logout` y `resetPasswordConfirm` ([interceptors.ts:29-34](frontend/src/api/clients/interceptors.ts#L29-L34)).
 - `main.ts` registra Pinia, vue-router, vue3-cookies y Vueform — sin axios instance global ([main.ts:15-20](frontend/src/main.ts#L15-L20)).
 - `useAuthStore.checkAuth` obtiene el perfil con `usersApi.getAuthProfile()` y usa `_authChecked` para no re-disparar en cada navegación protegida ([stores/auth.ts:42-48](frontend/src/stores/auth.ts#L42-L48)).
@@ -626,7 +633,7 @@ En `PublicProfileView`: `next(() => fetchUserListings(userId, total.value))` —
 - `detectLocation` usa el provider externo `ipapi.co` para inferir país por IP ([stores/user.ts:69](frontend/src/stores/user.ts#L69)).
 - El guard del router llama `checkAuth()` solo si `_authChecked === false` ([router/index.ts:104-110](frontend/src/router/index.ts#L104-L110)).
 - `useOnboarding` no declara estado a nivel de módulo ni importa componentes; avanza el paso con `authStore.setOnboardingStep` ([composables/onboarding/useOnboarding.ts](frontend/src/composables/onboarding/useOnboarding.ts), [stores/auth.ts:116](frontend/src/stores/auth.ts#L116)).
-- Hay 4 instancias de axios dedicadas por servicio en `api/clients/`: `avm` sin `withCredentials` ni interceptor; `users`, `properties` y `catalog` con `withCredentials: true` y `applyAuthInterceptor` ([api/clients/](frontend/src/api/clients)).
+- Hay 4 instancias de axios dedicadas por servicio en `api/clients/`: todas con `withCredentials: true` y `applyAuthInterceptor` ([api/clients/](frontend/src/api/clients)).
 - `config/index.ts` usa `VUE_APP_CATALOG_URL` si está definida y si no `/api/catalog`; `frontend/.env.development` la define como `http://localhost:8001` ([config/index.ts:3](frontend/src/config/index.ts#L3), [.env.development](frontend/.env.development)).
 - `applyAuthInterceptor` intercepta 401, refresca token con POST `/v1/auth/refresh` (timeout 3s), reintenta la request original; si el refresh falla, llama `forceLogout()` ([api/clients/interceptors.ts](frontend/src/api/clients/interceptors.ts)).
 - `AUTH_ENTRYPOINTS` (login, register, logout y el confirm del reset, tomados de `USERS_ENDPOINTS`) están excluidos del retry-refresh del interceptor ([api/clients/interceptors.ts:29-34](frontend/src/api/clients/interceptors.ts#L29-L34)).

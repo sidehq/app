@@ -23,7 +23,7 @@
         </div>
         <div class="flex flex-col sm:flex-row gap-3">
           <router-link
-            to="/login"
+            :to="{ name: 'avm' }"
             class="w-full sm:w-56 text-center bg-brand-primary text-white text-sm font-semibold px-6 py-3 rounded-full hover:bg-brand-primary-dark transition-all duration-200 shadow-md"
           >
             Avalúa tu propiedad gratis

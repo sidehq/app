@@ -1,7 +1,7 @@
 ---
 title: Project roadmap 2026
 status: stable
-last-verified: 2026-12-03
+last-verified: 2026-12-30
 owners: [_shared]
 related:
   - "[[architecture]]"
@@ -18,7 +18,7 @@ sources: [../../sources/_shared/2026-05-29-project-roadmap.md, ../../sources/_sh
 
 ## TL;DR
 
-Monorepo `side` — plataforma inmobiliaria colombiana. Backend hexagonal (Python/FastAPI), frontend Vue 3, ML con LightGBM + MLflow. Roadmap en 4 fases: catálogo ✅ → propiedades 🔄 → AVM online ✅ → forms básicos → infra → diferenciadores.
+Domi (monorepo `side`) — plataforma inmobiliaria colombiana. El producto se llama así desde el 2026-12-30, con dominio `domi.fyi`. Backend hexagonal (Python/FastAPI), frontend Vue 3, ML con LightGBM + MLflow. Roadmap en 4 fases: catálogo ✅ → propiedades 🔄 → AVM online ✅ → forms básicos → infra → diferenciadores.
 
 > Para el detalle accionable de cada ítem (bugs, deuda, gaps de mercado) ver [[open-items]] — los ítems están etiquetados por fase para que ambos documentos hablen entre sí. Lo que falta para cerrar el MVP antes de la infra está ordenado en su sección "MVP — cierre antes de la infra" (2026-10-14).
 

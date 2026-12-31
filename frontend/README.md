@@ -1,4 +1,4 @@
-# mi-casa-en-minutos
+# domi
 
 ## Project setup
 ```

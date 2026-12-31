@@ -1,7 +1,7 @@
 ---
 title: frontend
 status: draft
-last-verified: 2026-11-09
+last-verified: 2026-12-30
 owners: [frontend]
 related:
   - "[[architecture]]"
@@ -73,7 +73,7 @@ Endpoints del backend que el front aún no consume: `POST /v1/admin/properties/{
 | `/reset-password` | sin auth meta (sin `isLogged`, para no perder el token si hay sesión) | `ResetPasswordView` |
 | `/settings` → `/settings/profile` | auth required | `SettingsLayout` + 3 children (`profile`, `security`, `account`) |
 | `/dev/imagenes` | público | `StepImagenesDevView` — preview del paso de imágenes sin auth ni form |
-| `/avm` | público | `AvmView` |
+| `/avm` | auth required (desde 2026-12-30) | `AvmView` |
 | `/feed` → `/feed/list` | público | `PropertiesView` (parent con toggle) + `FeedView` |
 | `/feed/map` | público | `PropertiesView` (parent) + `MapView` |
 | `/listing/:id` | público | `PropertyDetailView` |
@@ -84,7 +84,7 @@ Endpoints del backend que el front aún no consume: `POST /v1/admin/properties/{
 | `/admin/properties` | admin | `AdminPropertiesLayout` + moderación (default), `promotions` (+ `new`), `imports` |
 | `/admin/catalog` | admin | `AdminCatalogView` + barrios (default), `localities`, `admin-divisions`, `countries` |
 
-Guard global en `router.beforeEach`: si la ruta `requiresAuth` y `_authChecked === false`, llama `authStore.checkAuth()`. Si tras eso `!isAuthenticated`, redirige a `/login`. Las rutas `requiresAdmin` cargan los datos del usuario si falta `accountId` y redirigen a `home` si no es admin.
+Guard global en `router.beforeEach`: si la ruta `requiresAuth` y `_authChecked === false`, llama `authStore.checkAuth()`. Si tras eso `!isAuthenticated`, redirige a `/login?redirect=<ruta>`, y al entrar vuelve a esa ruta. Las rutas `requiresAdmin` cargan los datos del usuario si falta `accountId` y redirigen a `home` si no es admin.
 
 ## Consumers de servicios backend
 

@@ -13,7 +13,7 @@
         <div class="flex-1 flex items-center justify-center w-full">
           <img
             src="@/assets/logo.svg"
-            alt="Logo"
+            alt="Domi"
             class="w-3/4 max-w-sm lg:max-w-md h-auto"
           />
         </div>
@@ -139,7 +139,7 @@
             <p class="text-brand-muted text-sm text-center mt-6">
               ¿No tienes cuenta?
               <router-link
-                to="/register"
+                :to="{ name: 'register', query: $route.query }"
                 class="text-brand-primary font-semibold hover:underline"
               >
                 Regístrate gratis
@@ -158,11 +158,12 @@ import BaseInput from "@/components/shared/form/BaseInput.vue";
 import BaseButton from "@/components/shared/BaseButton.vue";
 /** Pantalla de login: delega en `store.login()` y redirige, o muestra el error. */
 import { ref } from "vue";
-import router from "@/router";
+import { usePostAuthRedirect } from "@/composables/users/usePostAuthRedirect";
 import { useAuthStore } from "@/stores/auth";
 
 // 🔌 Conectamos con el store de autenticación
 const authStore = useAuthStore();
+const { redirectAfterAuth } = usePostAuthRedirect();
 
 // 📝 Datos del formulario (locales, no van al store)
 const user = ref({
@@ -183,7 +184,7 @@ const loginUser = async () => {
 
   if (success) {
     // ✅ Login exitoso - redirigimos al dashboard o home
-    router.push("/");
+    redirectAfterAuth();
   } else {
     // ❌ Login fallido - mostramos error
     errorMessage.value = "Email o contraseña incorrectos";

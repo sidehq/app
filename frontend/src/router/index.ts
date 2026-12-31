@@ -43,7 +43,7 @@ router.beforeEach(async (to) => {
   }
 
   if (requiresAuth && !authStore.isAuthenticated) {
-    return { name: "login" };
+    return { name: "login", query: { redirect: to.fullPath } };
   }
 
   if (requiresAdmin) {

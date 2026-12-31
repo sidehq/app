@@ -14,7 +14,7 @@
         <div class="flex-1 flex items-center justify-center w-full">
           <img
             src="@/assets/logo.svg"
-            alt="Logo"
+            alt="Domi"
             class="w-3/4 max-w-sm lg:max-w-md h-auto"
           />
         </div>
@@ -422,11 +422,12 @@ import BaseButton from "@/components/shared/BaseButton.vue";
 import OptionCard from "@/components/shared/OptionCard.vue";
 /** Registro en 3 pasos: tipo de cuenta, datos personales y credenciales. */
 import { ref } from "vue";
-import router from "@/router";
+import { usePostAuthRedirect } from "@/composables/users/usePostAuthRedirect";
 import { useAuthStore } from "@/stores/auth";
 
 // 🔌 Conectamos con el store de autenticación
 const authStore = useAuthStore();
+const { redirectAfterAuth } = usePostAuthRedirect();
 
 // 📝 Datos del formulario (locales durante el wizard)
 const user = ref({
@@ -464,7 +465,7 @@ const registerUser = async () => {
 
   if (success) {
     // ✅ Registro exitoso - redirigimos
-    router.push("/");
+    redirectAfterAuth();
   } else {
     // ❌ Registro fallido
     errorMessage.value =

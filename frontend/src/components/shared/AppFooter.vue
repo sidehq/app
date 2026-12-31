@@ -3,7 +3,7 @@
     <div class="flex flex-col md:flex-row justify-between gap-10">
       <!-- Brand -->
       <div class="flex flex-col gap-3 max-w-xs">
-        <img src="@/assets/logo.svg" alt="Logo" class="h-8 w-fit" />
+        <img src="@/assets/logo.svg" alt="Domi" class="h-8 w-fit" />
         <p class="text-white/55 text-xs leading-relaxed">
           El marketplace inmobiliario que pone los datos a tu favor. Bogotá,
           Colombia.
@@ -28,10 +28,10 @@
               class="text-white/70 text-sm hover:text-white transition-colors"
               >Iniciar sesión</router-link
             >
-            <a
-              href="#"
+            <router-link
+              :to="{ name: 'avm' }"
               class="text-white/70 text-sm hover:text-white transition-colors"
-              >Avalúa tu propiedad</a
+              >Avalúa tu propiedad</router-link
             >
           </div>
         </div>
@@ -41,10 +41,10 @@
             >Empresa</span
           >
           <div class="flex flex-col gap-2">
-            <a
-              href="#"
+            <router-link
+              :to="{ name: 'about' }"
               class="text-white/70 text-sm hover:text-white transition-colors"
-              >Sobre nosotros</a
+              >Sobre nosotros</router-link
             >
             <a
               href="#"
@@ -78,7 +78,7 @@
       class="border-t border-white/10 mt-10 pt-6 flex flex-col sm:flex-row justify-between items-center gap-2"
     >
       <span class="text-white/40 text-xs"
-        >© 2026 Side. Todos los derechos reservados.</span
+        >© 2026 Domi. Todos los derechos reservados.</span
       >
       <span class="text-white/40 text-xs">Hecho en Bogotá 🇨🇴</span>
     </div>

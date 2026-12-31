@@ -23,3 +23,5 @@ export const ISOCHRONE_COLORS: Record<number, string> = {
   10: "#22c55e",
   5: "#ef4444",
 };
+
+export const ISOCHRONE_MINUTES = [5, 10, 15];

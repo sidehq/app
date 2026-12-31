@@ -1,6 +1,6 @@
-# side
+# Domi
 
-Marketplace inmobiliario. Monorepo con cuatro microservicios Python/FastAPI
+Marketplace inmobiliario ([domi.fyi](https://domi.fyi)). Monorepo con cuatro microservicios Python/FastAPI
 (hexagonal), un frontend Vue 3 y el AVM en `data/ml/`.
 
 La documentación viva está en [`docs/wiki/`](docs/wiki/) — arquitectura,

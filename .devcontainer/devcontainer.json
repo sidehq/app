@@ -1,5 +1,5 @@
 {
-  "name": "Mi casa en minutos",
+  "name": "Domi",
   "dockerComposeFile": [
     "../docker-compose.yml"
   ],
