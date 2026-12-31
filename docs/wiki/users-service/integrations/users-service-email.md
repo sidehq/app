@@ -1,7 +1,7 @@
 ---
 title: Integración users → email transaccional (SMTP)
-status: draft
-last-verified: 2026-12-28
+status: stable
+last-verified: 2026-12-30
 owners: [users-service]
 related:
   - "[[users-service]]"
@@ -9,12 +9,12 @@ related:
   - "[[users-service-user]]"
   - "[[users-service-local-dev]]"
   - "[[open-items]]"
-sources: [../../../sources/users-service/2026-05-28-foundational-exploration.md, ../../../sources/users-service/2026-10-17-brevo-account-deleted-and-email-templates.md, ../../../sources/users-service/2026-10-18-smtp-email-adapter-and-api-layout.md]
+sources: [../../../sources/users-service/2026-05-28-foundational-exploration.md, ../../../sources/users-service/2026-10-17-brevo-account-deleted-and-email-templates.md, ../../../sources/users-service/2026-10-18-smtp-email-adapter-and-api-layout.md, ../../../sources/_shared/2026-12-30-domi-rebrand-and-avm-session.md]
 ---
 
 ## TL;DR
 
-Los emails transaccionales (reset password y reactivación) se mandan por **SMTP** con `aiosmtplib`. Las plantillas viven **en el repo** y se renderizan con Jinja2. Los casos de uso llaman a un mailer, y el mailer manda por el port `EmailSenderPort`, que no sabe de proveedores. Cambiar de proveedor es cambiar las variables `SMTP_*`, no el código. Está en `draft` porque **todavía no hay proveedor ni valores de `SMTP_*` en dev**: hasta entonces, pedir reset o reactivación falla ([[open-items]]).
+Los emails transaccionales (reset password y reactivación) se mandan por **SMTP** con `aiosmtplib`. Las plantillas viven **en el repo** y se renderizan con Jinja2. Los casos de uso llaman a un mailer, y el mailer manda por el port `EmailSenderPort`, que no sabe de proveedores. Cambiar de proveedor es cambiar las variables `SMTP_*`, no el código. Desde el 2026-12-30 el proveedor es **Resend**, con remitente `no-reply@domi.fyi`.
 
 ## Componentes
 
@@ -56,6 +56,8 @@ No hay capa de cliente aparte: `aiosmtplib` ya cumple ese papel, así que el ada
 | `SMTP_HOST`, `SMTP_PORT` | Servidor. Con `465` el adapter usa TLS directo; con otro puerto (normalmente `587`), `aiosmtplib` negocia STARTTLS si el servidor lo ofrece. |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Credenciales. Son secretos y van en `.env.local`. |
 | `SMTP_FROM` | Remitente (`From`). |
+
+**Valores con Resend:** `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=587`, `SMTP_USERNAME=resend` (literal), la API key en `SMTP_PASSWORD` y `SMTP_FROM=Domi <no-reply@domi.fyi>`. El 2026-12-30 un correo de reset enviado desde el entorno local llegó a la bandeja de entrada. En producción van en `users-secrets` ([[gitops-repo]]).
 
 Las cinco son obligatorias. Si falta alguna, o `SMTP_PORT` no es un número, `get_email_sender()` lanza `SmtpMisconfiguredError`. Como FastAPI resuelve la dep antes del endpoint, el request de reset o reactivación falla aunque la cuenta no exista. Para el entorno local ver [[users-service-local-dev]].
 

@@ -1,7 +1,7 @@
 ---
 title: Repo de GitOps (sidehq/infra)
 status: draft
-last-verified: 2026-12-29
+last-verified: 2026-12-30
 owners: [_shared]
 related:
   - "[[adr-kustomize-applicationsets-gitops]]"
@@ -31,6 +31,7 @@ sources:
   - ../../sources/_shared/2026-12-14-cors-and-cookie-from-env.md
   - ../../sources/_shared/2026-12-28-neon-terraform-and-seed-job.md
   - ../../sources/_shared/2026-12-29-neon-seeded-state-in-r2-and-db-secrets.md
+  - ../../sources/_shared/2026-12-30-domi-rebrand-and-avm-session.md
 ---
 
 # Repo de GitOps (sidehq/infra)
@@ -44,7 +45,8 @@ Lo que se despliega vive en `sidehq/infra` (público), separado del código en `
 ### Repos y nombres
 
 - El 2026-11-09 el monorepo pasó de `raulhiguerac/side` a **`sidehq/app`**, y se creó **`sidehq/infra`**.
-- `sidehq` es un nombre provisional porque viene un rebrand. La org se renombra **antes** de cablear GHCR, workflows reutilizables o el `repoURL` de Argo, porque esas referencias no se redirigen. Desde el 2026-12-05 el CI de `app` ya publica en `ghcr.io/sidehq/…` ([[open-items]]).
+- La org se queda como `sidehq` aunque el producto se llame Domi (decidido el 2026-12-30). Los usuarios no la ven, y renombrarla obliga a cambiar las imágenes de GHCR, los workflows y el `repoURL` de Argo, que no se redirigen.
+- El dominio es `domi.fyi`, registrado en Cloudflare. Los manifiestos todavía dicen `override-me.dev` ([[open-items]]).
 - En local, `infra` se clona en `side/gitops/` (`side/infra/` ya existe con las deps del compose). Está excluido con `.git/info/exclude` de `app` y en el devcontainer aparece en `/workspace/gitops`, porque el compose monta `side/` entero. Cada carpeta tiene su propio `.git`.
 - `infra` tiene SonarCloud con `build.yml` y `sonar-project.properties` (key `sidehq_infra`).
 

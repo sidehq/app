@@ -54,6 +54,7 @@ sources:
   - ../../sources/frontend/2026-10-16-shared-inputs-and-color-tokens.md
   - ../../sources/frontend/2026-10-18-reset-and-reactivation-front-gaps.md
   - ../../sources/_shared/2026-12-08-front-build-time-vars-and-api-urls.md
+  - ../../sources/_shared/2026-12-30-domi-rebrand-and-avm-session.md
 ---
 
 ## TL;DR
@@ -64,12 +65,12 @@ SPA Vue 3 + TypeScript organizada en `views/` (páginas-ruta), `components/` (pr
 
 ```
 frontend/
-├── public/                       # index.html, favicon
+├── public/                       # index.html, favicon.svg y favicon.ico (respaldo)
 ├── src/
 │   ├── App.vue                   # root: NavBar + router-view + onboarding modal
 │   ├── main.ts                   # createApp + use(pinia, router, VueCookies, Vueform)
 │   ├── shims-vue.d.ts            # types para imports .vue
-│   ├── assets/                   # logo.svg, reset-password.svg, secure-account.svg, landing_cover.png
+│   ├── assets/                   # logo.svg, isochrone-{circle, streets}.svg, reset-password.svg, secure-account.svg, landing_cover.png
 │   ├── config/
 │   │   └── index.ts              # API.USERS_BASE_URL, CATALOG_BASE_URL, AVM_BASE_URL (port 8003), LOCALE, STORAGE_KEYS
 │   ├── theme/
@@ -100,7 +101,7 @@ frontend/
 │   │   ├── pois/useReachablePois.ts
 │   │   ├── properties/            # useCreatePropertyForm, useImageUpload, useMyProperties, usePropertyDetail, usePropertyMapper, usePropertyVisibility
 │   │   ├── shared/                # usePagination, useMultiselect, useInfiniteScroll (centinela + IntersectionObserver)
-│   │   └── users/                 # useProfileSettings, useAccountSettings, useProfileListings, useForgotPassword, useResetPassword
+│   │   └── users/                 # useProfileSettings, useAccountSettings, useProfileListings, useForgotPassword, usePostAuthRedirect, useResetPassword
 │   ├── api/                       # todo el HTTP — ver [[adr-api-layer-by-domain]]
 │   │   ├── clients/{users, catalog, properties, avm, interceptors}.ts   # instancias axios + interceptor de refresh
 │   │   ├── {users, catalog, properties, avm}.ts                         # una función tipada por endpoint, devuelve `data`
@@ -349,6 +350,11 @@ El reset de password son dos vistas sobre `AuthLayout` (2026-10-24). El panel os
 - **`/reset-password` → `ResetPasswordView` + `useResetPassword`.** Lee `route.query.token` validando con `typeof === "string"` (puede llegar como array) y, si vino, lo quita con `router.replace({ query: {} })` para que no quede en el historial. Cambiar solo el query no vuelve a montar la vista, así que el token sigue en un `const`; recargar lo pierde. Devuelve `{ sending, confirmed, invalidLink, error, confirmReset(newPassword, confirmPassword) }`. Los errores se leen por el `code` del back, como en los composables del admin: sin token o con `TOKEN_INVALID_OR_EXPIRED` → `invalidLink`, y la vista muestra un texto fijo con link a `/forgot-password`; `PASSWORDS_DO_NOT_MATCH` → contraseñas no coinciden; `error` queda solo para los errores del formulario. En el éxito, aviso con link a login, porque el confirm no setea cookies.
 - La ruta no lleva `isLogged`: con ese flag el guard manda a home a un usuario logueado y el token del link se pierde.
 - Los campos "nueva + confirmar" son `NewPasswordFields` (`v-model:password`, `v-model:confirmation`) y la regla vive en `utils/password.ts`; `SettingsSecurity` usa las mismas piezas.
+
+## Marca
+
+- **Logo (`src/assets/logo.svg`):** líneas y letras blancas, solo para fondo oscuro. Sobre fondo claro o en un correo hace falta otra versión.
+- **Favicon:** los navegadores modernos usan `public/favicon.svg`; `favicon.ico` es el respaldo (16, 32 y 48 px) y hay que regenerarlo a mano si cambia el SVG.
 
 ## Router con guard global
 
@@ -617,7 +623,8 @@ En `PublicProfileView`: `next(() => fetchUserListings(userId, total.value))` —
 
 ## Claims
 
-- `src/assets/` contiene solo `logo.svg`, `reset-password.svg`, `secure-account.svg` y `landing_cover.png` ([src/assets/](frontend/src/assets)).
+- `src/assets/` contiene solo `logo.svg`, `isochrone-circle.svg`, `isochrone-streets.svg`, `reset-password.svg`, `secure-account.svg` y `landing_cover.png` ([src/assets/](frontend/src/assets)).
+- `usePostAuthRedirect` acepta solo rutas que empiezan por una única `/` y que el router reconoce; con cualquier otra va a `home` ([usePostAuthRedirect.ts](frontend/src/composables/users/usePostAuthRedirect.ts)).
 - `AUTH_ENTRYPOINTS` contiene `login`, `register`, `logout` y `resetPasswordConfirm` ([interceptors.ts:29-34](frontend/src/api/clients/interceptors.ts#L29-L34)).
 - `main.ts` registra Pinia, vue-router, vue3-cookies y Vueform — sin axios instance global ([main.ts:15-20](frontend/src/main.ts#L15-L20)).
 - `useAuthStore.checkAuth` obtiene el perfil con `usersApi.getAuthProfile()` y usa `_authChecked` para no re-disparar en cada navegación protegida ([stores/auth.ts:42-48](frontend/src/stores/auth.ts#L42-L48)).
