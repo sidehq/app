@@ -1,6 +1,6 @@
 # Wiki — Índice
 
-Wiki del monorepo `side`. Si es tu primera vez aquí, lee [CONVENTIONS.md](CONVENTIONS.md) antes de editar.
+Wiki de Domi (monorepo `side`). Si es tu primera vez aquí, lee [CONVENTIONS.md](CONVENTIONS.md) antes de editar.
 
 > **Estado actual:** el piloto arrancó en `analytics-service` (2026-05-19) y, tras validar el patrón, se extendió a `catalog-service`, `frontend`, `properties-service` y `users-service`. Todos los microservicios del backend + el frontend + el workload `avm` están documentados (desde 2026-05-28); última pasada de verificación contra código: 2026-06-12.
 
