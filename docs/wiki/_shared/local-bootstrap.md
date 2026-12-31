@@ -1,7 +1,7 @@
 ---
 title: Bootstrap del entorno local
 status: stable
-last-verified: 2026-10-18
+last-verified: 2026-12-28
 owners: [_shared]
 related:
   - "[[dev-workflow]]"
@@ -17,6 +17,7 @@ sources:
   - ../../sources/_shared/2026-09-07-entorno-dev-migrable.md
   - ../../sources/_shared/2026-09-27-minio-a-seaweedfs-y-rclone.md
   - ../../sources/users-service/2026-10-18-smtp-email-adapter-and-api-layout.md
+  - ../../sources/_shared/2026-12-28-neon-terraform-and-seed-job.md
 ---
 
 ## TL;DR
@@ -96,6 +97,8 @@ levantando a medias o `seed-db` sin encontrar los dumps, varios minutos despues.
 rclone corre en contenedor con `--user $(id -u)`, asi que el host no instala nada y
 los archivos bajados no quedan con owner root. No es `mc`: `mc mirror` pide el
 listado con `metadata=true`, que R2 no implementa, y transfiere 0 B.
+
+**2026-12-28:** R2 responde 401 a las claves de `.env.local` del autor, así que `make bootstrap` falla hasta renovar el token. Mientras tanto no se puede confirmar qué hay en el bucket.
 
 ## Claims
 
