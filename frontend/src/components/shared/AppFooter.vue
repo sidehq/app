@@ -28,10 +28,10 @@
               class="text-white/70 text-sm hover:text-white transition-colors"
               >Iniciar sesión</router-link
             >
-            <a
-              href="#"
+            <router-link
+              :to="{ name: 'avm' }"
               class="text-white/70 text-sm hover:text-white transition-colors"
-              >Avalúa tu propiedad</a
+              >Avalúa tu propiedad</router-link
             >
           </div>
         </div>
@@ -41,10 +41,10 @@
             >Empresa</span
           >
           <div class="flex flex-col gap-2">
-            <a
-              href="#"
+            <router-link
+              :to="{ name: 'about' }"
               class="text-white/70 text-sm hover:text-white transition-colors"
-              >Sobre nosotros</a
+              >Sobre nosotros</router-link
             >
             <a
               href="#"
