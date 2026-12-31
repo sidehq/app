@@ -151,7 +151,5 @@
 <script lang="ts" setup>
 import BaseButton from "@/components/shared/BaseButton.vue";
 import PageContainer from "@/components/shared/PageContainer.vue";
-import { ISOCHRONE_COLORS } from "@/constants/poiColors";
-
-const ISOCHRONE_MINUTES = [5, 10, 15];
+import { ISOCHRONE_COLORS, ISOCHRONE_MINUTES } from "@/constants/poiColors";
 </script>

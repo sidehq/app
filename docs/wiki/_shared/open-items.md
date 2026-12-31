@@ -1,7 +1,7 @@
 ---
 title: Open items — gaps y deuda técnica cross-service
 status: draft
-last-verified: 2026-12-30
+last-verified: 2026-12-28
 owners: [_shared]
 related:
   - "[[frontend-components-catalog]]"
